@@ -14,7 +14,7 @@ Run solves in the background.
 
 1. **Before.** Use `docs/baseline.json` as "before" if the branch point reproduces it. Otherwise produce one from the
    branch point: `git worktree add ../lvtraj-before <base>` and run step 3 there into `results/before`.
-2. **Tests.** `uv run pytest`. All must pass with unchanged bounds. `uv run ruff check lvtraj tests scripts` must
+2. **Tests.** `uv run pytest`. All must pass with unchanged bounds. `uv run ruff check .` must
    show no findings.
 3. **Example case.**
    `uv run lvtraj compare configs/generic_rtls.xml --out results/after`, then

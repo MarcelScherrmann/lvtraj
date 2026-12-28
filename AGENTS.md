@@ -20,7 +20,7 @@ uv run lvtraj solve configs/generic_rtls.xml --out results/rtls    # smoke test,
 uv run lvtraj compare configs/generic_rtls.xml --out results       # all three modes, about 40 s
 uv run python scripts/diff_results.py results                      # compare with docs/baseline.json
 uv run python scripts/diff_results.py before/ after/               # compare two result folders
-uv run ruff check lvtraj tests scripts                             # error rules only
+uv run ruff check .                                                # error rules only
 ```
 
 `results/` is git-ignored. Write before and after runs to separate folders.
@@ -93,7 +93,7 @@ not confirmed with the code or a run as "unverified".
 A change is done when all of these hold:
 
 1. `uv run pytest` passes, with test bounds and tolerances unchanged.
-2. `uv run ruff check lvtraj tests scripts` shows no findings.
+2. `uv run ruff check .` shows no findings.
 3. `compare` on the example case is diffed against the baseline. Every payload change above 5 kg is intended and
    explained.
 4. For solver or physics changes: the mesh and guess checks in [docs/validation.md](docs/validation.md) hold, and the
