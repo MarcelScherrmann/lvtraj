@@ -1,0 +1,83 @@
+# Validation
+
+How to tell whether a change is still physically right. The procedure is the `validate-change` skill
+(`.claude/skills/validate-change/SKILL.md`); this file holds the numbers and the reasons.
+
+## Baselines
+
+The baseline numbers are in [baseline.json](baseline.json), one entry per case: `example` (the example case
+`configs/generic_rtls.xml`) and `second_site`. Each holds, per mode, payload, staging state, phase durations, active
+limits with their payload value, open-loop errors and mesh error. The command that produced each case is stored with
+it. Print a comparison with:
+
+```bash
+uv run lvtraj compare configs/generic_rtls.xml --out <dir>
+uv run python scripts/diff_results.py <dir>                       # vs case "example"; exit 1 if payload moved > 5 kg
+uv run python scripts/diff_results.py <before> <after>            # two result folders
+```
+
+Recorded 2026-12-28 at version 0.1.0 (lvtraj 0.1.0, casadi 3.8.2, numpy 2.5.5, scipy 1.18.1). Headline values:
+example 23129 / 16185 / 11285 kg (expendable / downrange / rtls), second site 18791 / 12623 / 8657 kg. Changing
+`baseline.json` (`--write-baseline`) needs the owner's approval and a CHANGELOG entry saying why.
+
+## Acceptance thresholds
+
+| Check | Threshold | Source |
+|---|---|---|
+| Payload versus baseline, unintended change | 5 kg; explain anything above | owner |
+| `--set numerics/mesh_scale=2` | within about 3 kg of baseline (2026-12-28: +0 / -2 / +1 kg) | owner |
+| `guess_meco_fpa_deg` 30 and 50 | within about 3 kg (2026-12-28: identical) | owner |
+| Mesh error | `numerics/mesh_tol_m` (5 m in the example), else `SolveError` | `Mission.solve` |
+| Open-loop touchdown position | < 200 m (test); baseline 19 m downrange, 65 m rtls | `test_rtls_solution` |
+| Open-loop insertion velocity | < 0.5 m/s (test); baseline 0.01-0.15 m/s | `test_rtls_solution` |
+| Reported peak versus limit | <= 1.005 x limit | `test_rtls_solution` |
+
+Open-loop errors are dominated by mesh density: with `mesh_scale=2` the rtls touchdown error falls from 65 m to 4 m.
+A larger error at unchanged mesh points to a mismatch between `models.rhs` and `verify.make_rhs`, or to a control
+that changes quickly between collocation points.
+
+## What the tests check (`tests/test_lvtraj.py`)
+
+| Test | Checks | Does not catch |
+|---|---|---|
+| `test_atmosphere_reference_values` | `us76` at 4 altitudes, rel 3e-3 | errors in the NLP splines |
+| `test_geodetic_round_trip` | ECEF/geodetic conversion, 1e-3 | |
+| `test_two_physics_implementations_agree` | `models.rhs` vs `verify.make_rhs` derivatives, 5 phases x 20 random states, rel 2e-2 | coefficient errors below ~2 %; errors in shared code (see below) |
+| `test_rtls_solution` | rtls payload in 9-13 t, peaks, landing longitude, open-loop errors | payload regressions up to ~1.7 t: use the baseline |
+| `test_mass_budget` | S1 propellant balance to 1 kg, touchdown reserve | |
+| `test_constraint_price_matches_finite_difference` | reported payload value of `return_q` vs +-1 % re-solves, rel 0.1 (slow) | other limits' values |
+| `test_iip_matches_integration` | `report.iip` vs drag-free integration, < 1.5 km | |
+| `test_bad_input_fails` | 4 invalid inputs raise `ConfigError` | |
+| `test_infeasible_limit_fails_loudly` | heat limit 500 W/m2 raises `SolveError` (slow) | |
+
+The full suite takes about 2 minutes on the 8-core WSL machine used on 2026-12-28. `-k "not price and not infeasible"`
+skips the two slow tests.
+
+## Plausibility checks on a result
+
+1. **Phase durations against bounds** ([formulation phase table](formulation.md#phase-table-missionphase)). In the
+   baseline, downrange `flip` sits at its hard-coded 120 s upper bound, and rtls `flip` sits at `min_flip_s` = 12 s.
+   Any other phase at a bound needs an explanation.
+2. **Active limits** and their payload value (`summary.json` `limits`). A limit that becomes active or inactive is a
+   change to explain.
+3. **`unconstrained_peaks`**: quantities in phases without a limit. Baseline rtls: S2 coast q-alpha 5.2 kPa deg, ascent
+   heat flux 22 kW/m2. When return phases were left unconstrained, the optimiser once produced a 140 s landing burn
+   (author's report; unverified, and not possible with the current 45 s landing bound).
+4. **Staging trends**: rtls stages slower and steeper than downrange, downrange slower than expendable
+   (1769 / 2395 / 2989 m/s; 39.3 / 22.6 / 20.4 deg).
+5. **`histories.png`**: throttle chatter, axis flips, limits touched only at single columns.
+6. **Mass**: return propellant (31.1 t downrange, 66.7 t rtls) and touchdown mass at `s1_end`.
+
+## What is NOT validated
+
+- No comparison with an external trajectory tool, flight data or published performance. Agreement between the two
+  physics implementations is self-consistency, not truth.
+- Code shared by `models` and `verify`: constants, `Frame`, `us76` (the NLP splines are fitted to it), altitude formula, aero tables and their
+  interpolation. An error there passes every check.
+- Aero tables, `drag_factor` 0.3 for retropropulsion and all vehicle data are invented.
+- Heat flux is a cold-wall stagnation-point estimate; no base, plume or integrated heat load.
+- Limits between collocation points (only nodes and midpoints are constrained).
+- Global optimality: only two guess variations are checked, no multi-start.
+- NLP atmosphere above 100 km differs up to 5 % from `us76` (see [formulation](formulation.md#atmosphere-modelsus76-modelsln_rho-modelsln_p-modelssound)).
+- Southbound launches (`Guess.ascent` always guesses northbound).
+- `sweep` with integer inputs fails (see [backlog](backlog.md)).

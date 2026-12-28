@@ -1,0 +1,43 @@
+# Backlog
+
+## Known issues
+
+Confirmed against the code at 0.1.0 unless marked otherwise.
+
+- [ ] **Hard-coded duration bounds** in `Mission.phase` break rule 1: `rise` 0.5-60 s, `ascent` 20-400 s, S2 burns
+      5-900 s, `flip` upper 120 s, `coast` 5-1200 s, `aero` 5-600 s. Downrange `flip` sits at 120 s in the baseline
+      (and at the second site); flip and coast are both unpowered, so the effect should be small (unverified).
+- [ ] **`config.with_mode` does not re-run `_check`**, so `compare` on a file set to `expendable` skips the burn
+      checks (confirmed: an expendable file with 20 entry engines loads and runs as rtls).
+- [ ] **`sweep` passes values as floats**, so integer inputs such as `stage1/engine_count` fail XSD validation
+      (confirmed: `'9.0' is not a valid value`).
+- [ ] **Tests do not guard payload**: `test_rtls_solution` accepts 9-13 t. Regressions are caught only by
+      `scripts/diff_results.py` against [baseline.json](baseline.json).
+- [ ] **Physics agreement test is loose**: rel 2 % in `test_two_physics_implementations_agree` misses
+      percent-level coefficient errors.
+- [ ] **Shared code between `models` and `verify`** (constants, `Frame`, `us76`, altitude formula, aero tables) is
+      not cross-checked.
+- [ ] **NLP atmosphere above 100 km** differs from `us76` by up to 5 % (cubic versus linear interpolation in
+      `ln rho` between table knots).
+- [ ] **`axial_accel_g` limit is two-sided** in `NLP.add` (-L <= a <= L), but the comments in `vehicle.xsd` and the
+      example XML call every limit an upper bound. Intent unverified; document or change with the owner.
+- [ ] **Limits apply at nodes and midpoints only**, so small overshoots in between are possible.
+- [ ] **`Guess.ascent` always launches northbound.**
+- [ ] **Local optima, no automatic multi-start.**
+- [ ] **`Phase.branch` is set but never read.**
+- [ ] **ruff findings present at 0.1.0** (filtered by `.claude/hooks/check_edit.py`, remove the filter entry when
+      fixed): unused imports `make_rhs` in `guess.py`, `PhaseData` in `problem.py`, `casadi` in the tests;
+      `tsep` in `report.histories` is flagged F821/F841 but works because `ascent` precedes `flip` in the loop.
+- [ ] `test_iip_matches_integration` builds `make_rhs` twice and mutates the loaded aero table (harmless).
+
+## Ideas, not agreed with the owner
+
+Confirm priority before starting any of these.
+
+- Heat-load limit (an extra integrated state) and an impact-point corridor constraint
+- Optional entry burn, to compare burn sequences
+- Thrust-dependent retropropulsion drag table instead of one factor
+- Payload sensitivities to Isp, drag and dry mass, to replace fixed reserves
+- Automatic multi-start
+- Stage sizing as design variables
+- Move the hard-coded duration bounds to the XML (fixes the first known issue; changes the input format)
