@@ -24,13 +24,13 @@ example 23129 / 16185 / 11285 kg (expendable / downrange / rtls), second site 18
 
 | Check | Threshold | Source |
 |---|---|---|
-| Payload versus baseline, unintended change | 5 kg; explain anything above | owner |
+| Payload versus baseline, unintended change | 5 kg; explain anything above | owner, `test_payload_matches_baseline` |
 | `--set numerics/mesh_scale=2` | within about 3 kg of baseline (2026-12-28: +0 / -2 / +1 kg) | owner |
 | `guess_meco_fpa_deg` 30 and 50 | within about 3 kg (2026-12-28: identical) | owner |
 | Mesh error | `numerics/mesh_tol_m` (5 m in the example), else `SolveError` | `Mission.solve` |
-| Open-loop touchdown position | < 200 m (test); baseline 19 m downrange, 65 m rtls | `test_rtls_solution` |
-| Open-loop insertion velocity | < 0.5 m/s (test); baseline 0.01-0.15 m/s | `test_rtls_solution` |
-| Reported peak versus limit | <= 1.005 x limit | `test_rtls_solution` |
+| Open-loop touchdown position | < 200 m (test); baseline 19 m downrange, 65 m rtls | `test_open_loop_flight` |
+| Open-loop insertion velocity | < 0.5 m/s (test); baseline 0.01-0.15 m/s | `test_open_loop_flight` |
+| Reported peak versus limit | <= 1.005 x limit | `test_path_limits` |
 
 Open-loop errors are dominated by mesh density: with `mesh_scale=2` the rtls touchdown error falls from 65 m to 4 m.
 A larger error at unchanged mesh points to a mismatch between `models.rhs` and `verify.make_rhs`, or to a control
@@ -44,19 +44,48 @@ trajectories and plots are kept for 30 days as the artifact `baseline-results`. 
 second-site checks, so the `validate-change` procedure still applies to solver and physics changes.
 On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg.
 
-## What the tests check (`tests/test_lvtraj.py`)
+## What the tests check
+
+**`tests/test_solution.py`** solves the example case in all three modes and checks the result against
+`tests/reference.py`, where constants and formulas are written out independently of `lvtraj`. Only `us76` is shared.
+
+| Test | Checks |
+|---|---|
+| `test_phases_flown` | exact phase list per mode |
+| `test_insertion_orbit`, `test_insertion_elliptic_orbit` | perigee, apogee (100 m) and inclination (0.001 deg) from orbital elements; the second solves 200 x 500 km, expendable |
+| `test_liftoff_state`, `test_stage2_masses`, `test_stage1_final_mass` | start state; staging and fairing mass steps, residuals and reserve, 1 kg |
+| `test_propellant_flow_and_throttle` | mass used against integrated throttle, 1 kg; throttle limits |
+| `test_branches_are_continuous` | position, velocity, axis and mass across every link |
+| `test_altitude_floor` | no column below ground |
+| `test_attitude_rate` | angle between neighbouring columns; 2 % margin until #21 is fixed |
+| `test_angle_of_attack` | `ascent`, `entry`, `aero`, 0.05 deg |
+| `test_path_limits` | every limit in every phase it names, 1.005 x limit |
+| `test_reported_peaks` | peak and phase of every limit in `report.summary`, rel 1e-3 |
+| `test_reported_acceleration` | sensed axial acceleration at every column, 1e-3 g |
+| `test_reported_landing_site` | rtls landing site in `report.summary` |
+| `test_fairing_heat_flux` | free-molecular flux after jettison; 5 % margin until #9 is fixed |
+| `test_touchdown` | site or zero height, velocity, tilt |
+| `test_phase_durations` | separation coast, minimum flip, burn durations |
+| `test_open_loop_flight` | open-loop insertion and touchdown errors |
+| `test_payload_matches_baseline` | payload within 5 kg of [baseline.json](baseline.json) |
+
+**`tests/test_lvtraj.py`** checks parts of the package:
 
 | Test | Checks | Does not catch |
 |---|---|---|
-| `test_atmosphere_reference_values` | `us76` at 4 altitudes, rel 3e-3 | errors in the NLP splines |
+| `test_atmosphere_reference_values` | `us76` at 4 altitudes, rel 3e-3; sound speed at 2 | errors in the table above 86 km |
+| `test_constants` | Earth constants, `G0`, `J2`, Sutton-Graves | whether the reference value itself suits the case |
 | `test_geodetic_round_trip` | ECEF/geodetic conversion, 1e-3 | |
-| `test_two_physics_implementations_agree` | `models.rhs` vs `verify.make_rhs` derivatives, 5 phases x 20 random states, rel 2e-2 | coefficient errors below ~2 %; errors in shared code (see below) |
-| `test_rtls_solution` | rtls payload in 9-13 t, peaks, landing longitude, open-loop errors | payload regressions up to ~1.7 t: use the baseline |
-| `test_mass_budget` | S1 propellant balance to 1 kg, touchdown reserve | |
-| `test_constraint_price_matches_finite_difference` | reported payload value of `return_q` vs +-1 % re-solves, rel 0.1 (slow) | other limits' values |
+| `test_two_physics_implementations_agree` | `models.rhs` vs `verify.make_rhs`, 7 phases x 40 random states below 86 km: gravity and frame terms 1e-8 m/s2, sensed acceleration rel 5e-3 | errors in shared code (see below) |
+| `test_constraint_price_matches_finite_difference` | reported payload value of `return_q` and `return_q_alpha` vs +-1 % re-solves, rel 0.1 (slow) | other limits' values |
 | `test_iip_matches_integration` | `report.iip` vs drag-free integration, < 1.5 km | |
 | `test_bad_input_fails` | 4 invalid inputs raise `ConfigError` | |
 | `test_infeasible_limit_fails_loudly` | heat limit 500 W/m2 raises `SolveError` (slow) | |
+
+**Do the tests notice errors?** `uv run python scripts/inject_errors.py` applies 29 deliberate physics errors one at a
+time to a temporary copy and reports which test catches each. Run it after changing the tests, and add an entry with
+every new constraint. When a case no longer solves, the script says so: the solution tests have then checked nothing,
+and the error counts as caught only through another test. Last full run: 2026-12-28, all caught.
 
 The full suite takes about 2 minutes on the 8-core WSL machine used on 2026-12-28. `-k "not price and not infeasible"`
 skips the two slow tests. The filter matches test names: when adding a slow test, extend the expression in

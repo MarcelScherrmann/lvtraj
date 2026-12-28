@@ -12,10 +12,6 @@ with the owner and to be worked on; the issue holds the plan.
       checks (confirmed: an expendable file with 20 entry engines loads and runs as rtls).
 - [ ] **`sweep` passes values as floats**, so integer inputs such as `stage1/engine_count` fail XSD validation
       (confirmed: `'9.0' is not a valid value`).
-- [ ] **Tests do not guard payload**: `test_rtls_solution` accepts 9-13 t. Regressions are caught only by
-      `scripts/diff_results.py` against [baseline.json](baseline.json).
-- [ ] **Physics agreement test is loose**: rel 2 % in `test_two_physics_implementations_agree` misses
-      percent-level coefficient errors.
 - [ ] **Shared code between `models` and `verify`** (constants, `Frame`, `us76`, altitude formula, aero tables) is
       not cross-checked.
 - [ ] **NLP atmosphere above 100 km** differs from `us76` by up to 5 % (cubic versus linear interpolation in
@@ -32,6 +28,7 @@ with the owner and to be worked on; the issue holds the plan.
 - [ ] **Local optima, no automatic multi-start.**
 - [ ] **`Phase.branch` is set but never read.**
 - [ ] `test_iip_matches_integration` builds `make_rhs` twice and mutates the loaded aero table (harmless).
+- [ ] **Attitude rate limit bounds the chord, not the angle** (#21): 10.18 deg/s against a limit of 10 in rtls `coast`.
 
 ## Agreed features
 

@@ -1,0 +1,123 @@
+"""Check that the tests notice deliberate physics errors.
+
+Each error is applied to a temporary copy of the repository, and the fast tests are run on it. An error counts as
+caught only if a test other than the baseline comparison fails, because the baseline says that a result changed, not
+that it is wrong.
+When a case no longer solves, the solution tests fail without having checked anything. This is shown, and the error then
+counts as caught only if another test fails too. Exit code 1 when an error is not caught, or when the unchanged code fails.
+
+    uv run python scripts/inject_errors.py                    # all errors, about 20 min on 2 cores
+    uv run python scripts/inject_errors.py --only inclination # names containing this text
+    uv run python scripts/inject_errors.py --list
+
+Not part of CI. Run it after changing the tests, or when adding a constraint, together with a new entry below.
+"""
+import argparse
+import concurrent.futures
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASELINE_TEST = "test_payload_matches_baseline"
+UNSOLVED = "case does not solve|SolveError|GuessError"      # in a failure message: the test could not check anything
+
+# name: (file in lvtraj/, original text, replacement). The original text must occur exactly once.
+ERRORS = {
+    "heat flux constant / 10": ("models.py", "SUTTON_GRAVES = 1.7415e-4", "SUTTON_GRAVES = 1.7415e-5"),
+    "heat flux with V^2.5": ("ocp.py", '["V"] ** 3 / val', '["V"] ** 2.5 / val'),
+    "heat flux wrong in report": ("report.py", "kq * np.sqrt(rho) * V ** 3", "0.1 * kq * np.sqrt(rho) * V ** 3"),
+    "inclination fixed at 60 deg": ("problem.py", "np.cos(np.radians(c.orbit.inclination_deg))",
+                                    "np.cos(np.radians(60.0))"),
+    "perigee speed 2 % low": ("problem.py", "vp = np.sqrt(M.MU", "vp = 0.98 * np.sqrt(M.MU"),
+    "attitude rate not limited": ("ocp.py", "if p.rate_max:", "if False:"),
+    "angle of attack not limited": ("ocp.py", "if p.alpha_max_deg is not None:", "if False:"),
+    "stage 2 residual ignored": ("problem.py", "c.stage2.dry_mass_kg + c.stage2.residual_kg + pay",
+                                 "c.stage2.dry_mass_kg + pay"),
+    "stage 1 residual ignored": ("problem.py", "self.s1_dry + s1.residual_kg", "self.s1_dry"),
+    "fairing not dropped": ("problem.py", "mass(\"s2_burn1\", -1) + c.stage2.fairing_mass_kg", "mass(\"s2_burn1\", -1)"),
+    "fairing heat flux not limited": ("problem.py", "c.ascent.fairing_heat_flux_W_m2,\n                  -np.inf, 1)",
+                                      "c.ascent.fairing_heat_flux_W_m2,\n                  -np.inf, np.inf)"),
+    "apogee ignored": ("problem.py", "vp = np.sqrt(M.MU * (2 / rp - 2 / (rp + ra)))", "vp = np.sqrt(M.MU / rp)"),
+    "5 kg gained at return links": ("problem.py", "(mass(a, -1) - mass(b, 0)) / 1e4", "(mass(a, -1) - mass(b, 0) + 5) / 1e4"),
+    "descent aero table in ascent": ("problem.py", "s1.engine_count, s1.aero_ascent", "s1.engine_count, s1.aero_descent"),
+    "longitude sign in report": ("report.py", "t + s * d.T, la, lo, h,", "t + s * d.T, la, -lo, h,"),
+    "report shows the smallest peak": ("report.py", "n = max(peak, key=peak.get)", "n = min(peak, key=peak.get)"),
+    "wrong ratio of specific heats": ("models.py", "GAMMA = 287.05287, 1.4", "GAMMA = 287.05287, 1.2"),
+    "J2 halved in both versions": ("models.py", "J2 = 1.08262982e-3", "J2 = 0.54131491e-3"),
+    "G0 wrong in both versions": ("models.py", "G0 = 9.80665", "G0 = 10.0"),
+    "J2 sign, NLP only": ("models.py", "j = 1.5 * J2", "j = -1.5 * J2"),
+    "no Coriolis, NLP only": ("models.py", "fict = -2 * ca.cross(w, v)", "fict = 0 * ca.cross(w, v)"),
+    "Earth rotation halved": ("models.py", "OMEGA = 7.292115e-5", "OMEGA = 3.6460575e-5"),
+    "US76 lapse rate": ("models.py", "-6.5, 0, 1, 2.8", "-6.5, 0, 1, 3.4"),
+    "axial force 2 % high, NLP only": ("models.py", "CA = drag_factor *", "CA = 1.02 * drag_factor *"),
+    "drag factor ignored": ("problem.py", "s1.aero_descent, b.drag_factor", "s1.aero_descent, 1.0"),
+    "sensed acceleration without drag": ("models.py", "thrust / m + ca.dot(Fa, b) / m, h]", "thrust / m, h]"),
+    "landing tilt not limited": ("problem.py", "np.cos(np.radians(c.recovery.max_landing_tilt_deg))", "-1.0"),
+    "touchdown speed x 5": ("problem.py", "+ c.recovery.touchdown_speed_m_s * u", "+ 5 * c.recovery.touchdown_speed_m_s * u"),
+    "landing 1 km off the pad": ("problem.py", "(rf * 1e5 - self.pad) / 1e3)", "(rf * 1e5 - self.pad) / 1e3 - 0.5)"),
+}
+
+
+def run(name):
+    with tempfile.TemporaryDirectory(prefix="lvtraj_inject_") as tmp:
+        tmp = Path(tmp)
+        for d in ("lvtraj", "tests", "configs", "docs"):
+            shutil.copytree(ROOT / d, tmp / d, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(ROOT / "pyproject.toml", tmp)
+        if name:
+            file, old, new = ERRORS[name]
+            path = tmp / "lvtraj" / file
+            code = path.read_text()
+            if code.count(old) != 1:
+                return name, None, f"original text occurs {code.count(old)} times in {file}: update this script"
+            path.write_text(code.replace(old, new))
+        p = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=line", "-rfE", "-p", "no:cacheprovider",
+                            "-k", "not price and not infeasible"], cwd=tmp, capture_output=True, text=True,
+                           env=dict(os.environ, OMP_NUM_THREADS="1", COLUMNS="400"))
+    if p.returncode not in (0, 1):                               # 2 and above: the tests did not run
+        return name, None, (p.stdout + p.stderr).strip().splitlines()[-1]
+    unsolved = re.search(UNSOLVED, p.stdout)
+    failed = {t for t, why in re.findall(r"^(?:FAILED|ERROR) \S+::(\w+)\S*(.*)$", p.stdout, re.M)
+              if not re.search(UNSOLVED, why)}
+    return name, sorted(failed), "the case does not solve; " if unsolved else ""
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--only", default="", help="run only errors whose name contains this text")
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--jobs", type=int, default=2)
+    a = ap.parse_args()
+    names = [n for n in ERRORS if a.only in n]
+    if a.list:
+        print("\n".join(names))
+        return 0
+    if not names:
+        sys.exit(f"no error matches '{a.only}'")
+    missed = []
+    with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
+        for name, failed, problem in pool.map(run, [None] + names):
+            if failed is None:
+                result, ok = f"NOT RUN: {problem}", False
+            elif name is None:
+                result, ok = ("tests pass", True) if not failed else (f"FAILS: {', '.join(failed)}", False)
+            else:
+                real = [t for t in failed if t != BASELINE_TEST]
+                ok = bool(real)
+                n = f"{len(real)} tests, e.g. " if len(real) > 4 else ""
+                result = f"{problem}caught by {n}{', '.join(real[:4])}" if ok else (
+                    f"{problem}NOT CAUGHT" + (", only the baseline changed" if failed else ""))
+            print(f"{name or '(unchanged code)':<34}{result}", flush=True)
+            if not ok:
+                missed.append(name or "(unchanged code)")
+    print(f"\n{len(names) + 1 - len(missed)} of {len(names) + 1} as expected")
+    return 1 if missed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
