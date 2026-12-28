@@ -10,6 +10,7 @@ Format: one section per version, newest first. Payload changes to the baseline a
 - ruff added as a dev dependency (error rules only, no formatter).
 - Fixed the five ruff findings present at 0.1.0 and removed their filter from the edit hook (#4). Separation time in
   `report.histories` is now computed from the phase durations before the loop.
+- CI on GitHub Actions: ruff, the full test suite, and the example case compared with `docs/baseline.json` (#6).
 - No change to equations or the example case; payload unchanged.
 
 ## 0.1.0

@@ -36,6 +36,13 @@ Open-loop errors are dominated by mesh density: with `mesh_scale=2` the rtls tou
 A larger error at unchanged mesh points to a mismatch between `models.rhs` and `verify.make_rhs`, or to a control
 that changes quickly between collocation points.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on `main`: `ruff check`, the full test suite, and `compare` on
+the example case followed by `scripts/diff_results.py`. The comparison table is in the run summary; `summary.json`,
+trajectories and plots are kept for 30 days as the artifact `baseline-results`. CI does not run the mesh, guess and
+second-site checks, so the `validate-change` procedure still applies to solver and physics changes.
+
 ## What the tests check (`tests/test_lvtraj.py`)
 
 | Test | Checks | Does not catch |
