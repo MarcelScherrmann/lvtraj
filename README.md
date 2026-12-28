@@ -13,7 +13,7 @@ Needs [uv](https://docs.astral.sh/uv/). The first command creates the environmen
 uv run lvtraj solve   configs/generic_rtls.xml --out results/rtls      # one case
 uv run lvtraj compare configs/generic_rtls.xml --out results           # expendable, downrange and rtls
 uv run lvtraj sweep   configs/generic_rtls.xml --param stage1/dry_mass_kg --values 23000 25000 27000 --out results/dry
-uv run pytest                                                          # about one minute
+uv run pytest                                                          # about two minutes
 ```
 
 A case takes roughly 10-30 s; a few take up to a minute.
@@ -114,4 +114,4 @@ differences are reported. Any failure stops the run with an error.
 - Reserves are fixed masses. The entry burn is mandatory in recovery modes.
 - No vehicle sizing: masses and propellant loads are inputs.
 
-To change the code, read [AGENTS.md](AGENTS.md).
+To change the code, read [AGENTS.md](AGENTS.md); details are in [docs/](docs/).
