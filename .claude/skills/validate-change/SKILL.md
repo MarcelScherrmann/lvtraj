@@ -15,7 +15,7 @@ Run solves in the background.
 1. **Before.** Use `docs/baseline.json` as "before" if the branch point reproduces it. Otherwise produce one from the
    branch point: `git worktree add ../lvtraj-before <base>` and run step 3 there into `results/before`.
 2. **Tests.** `uv run pytest`. All must pass with unchanged bounds. `uv run ruff check lvtraj tests scripts` must
-   show only the findings listed in `docs/backlog.md`.
+   show no findings.
 3. **Example case.**
    `uv run lvtraj compare configs/generic_rtls.xml --out results/after`, then
    `uv run python scripts/diff_results.py results/after` (or `results/before results/after`).
@@ -34,7 +34,7 @@ Run solves in the background.
 
 ```
 Change: <one line>
-Tests: <n passed>, ruff: <clean / known only>
+Tests: <n passed>, ruff: <clean>
             payload kg          staging m/s, deg      durations changed (> 0.5 s)   active limits changed
 expendable  <before> -> <after>  ...
 downrange   ...

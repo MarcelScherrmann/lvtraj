@@ -56,7 +56,7 @@ def histories(res):
     z0 = fr.R0 / np.linalg.norm(fr.R0)                          # downrange angle is measured from the pad radius
     hor = last - (last @ z0) * z0
     hor /= np.linalg.norm(hor)
-    t = 0.0
+    t, tsep = 0.0, res.phases["rise"].T + res.phases["ascent"].T
     for n, d in res.phases.items():
         if n == "flip":
             t = tsep
@@ -80,8 +80,6 @@ def histories(res):
                          kq * np.sqrt(rho) * V ** 3, np.degrees(np.arcsin(np.clip(b @ up, -1, 1))), *iip(fr, r, v)])
         out[n] = {c: np.array([x[j] for x in rows]) for j, c in enumerate(COLS)}
         t += d.T
-        if n == "ascent":
-            tsep = t
     return out
 
 

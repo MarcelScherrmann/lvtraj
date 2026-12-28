@@ -1,6 +1,5 @@
 import sys
 from pathlib import Path
-import casadi as ca
 import numpy as np
 import pytest
 ROOT = Path(__file__).parents[1]

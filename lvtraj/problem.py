@@ -4,7 +4,7 @@ import time
 import numpy as np
 import casadi as ca
 from . import models as M
-from .ocp import NLP, Phase, PhaseData, SolveError
+from .ocp import NLP, Phase, SolveError
 from .guess import Guess
 from . import verify
 

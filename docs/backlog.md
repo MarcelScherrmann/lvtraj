@@ -31,9 +31,6 @@ with the owner and to be worked on; the issue holds the plan.
 - [ ] **`Guess.ascent` always launches northbound.**
 - [ ] **Local optima, no automatic multi-start.**
 - [ ] **`Phase.branch` is set but never read.**
-- [ ] **ruff findings present at 0.1.0** (#4; filtered by `.claude/hooks/check_edit.py`, remove the filter entry when
-      fixed): unused imports `make_rhs` in `guess.py`, `PhaseData` in `problem.py`, `casadi` in the tests;
-      `tsep` in `report.histories` is flagged F821/F841 but works because `ascent` precedes `flip` in the loop.
 - [ ] `test_iip_matches_integration` builds `make_rhs` twice and mutates the loaded aero table (harmless).
 
 ## Agreed features

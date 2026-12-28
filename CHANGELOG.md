@@ -8,7 +8,9 @@ Format: one section per version, newest first. Payload changes to the baseline a
   `.claude/` rules, skills, physics-reviewer agent, settings and edit hook.
 - `scripts/diff_results.py` and `docs/baseline.json` (example and second-site baselines, recorded 2026-12-28).
 - ruff added as a dev dependency (error rules only, no formatter).
-- No change to `lvtraj/`, tests or the example case; payload unchanged.
+- Fixed the five ruff findings present at 0.1.0 and removed their filter from the edit hook (#4). Separation time in
+  `report.histories` is now computed from the phase durations before the loop.
+- No change to equations or the example case; payload unchanged.
 
 ## 0.1.0
 
