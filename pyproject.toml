@@ -10,7 +10,10 @@ dependencies = ["casadi>=3.6.7", "numpy>=1.26", "scipy>=1.12", "matplotlib>=3.8"
 lvtraj = "lvtraj.__main__:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.17.8",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -21,3 +24,12 @@ packages = ["lvtraj"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+# Errors only (syntax, undefined names, unused imports/variables). No style rules and no formatter:
+# the existing code is dense on purpose. Pre-existing findings are listed in docs/backlog.md and filtered
+# by .claude/hooks/check_edit.py, not here, so new findings in the same files are still reported.
+select = ["E9", "F"]

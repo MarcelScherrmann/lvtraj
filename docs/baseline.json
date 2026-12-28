@@ -1,0 +1,480 @@
+{
+ "cases": {
+  "example": {
+   "command": "uv run lvtraj compare configs/generic_rtls.xml --out results",
+   "written": "2026-12-28",
+   "modes": {
+    "downrange": {
+     "payload_kg": 16185.3,
+     "liftoff_mass_kg": 516185.3,
+     "staging": {
+      "time_s": 157.54,
+      "speed_m_s": 2395.01,
+      "flight_path_deg": 22.56,
+      "altitude_km": 59.61
+     },
+     "phases": {
+      "rise": {
+       "duration_s": 10.12,
+       "propellant_kg": 22176.0
+      },
+      "ascent": {
+       "duration_s": 147.42,
+       "propellant_kg": 322697.6
+      },
+      "s2_coast": {
+       "duration_s": 7.0,
+       "propellant_kg": 0.0
+      },
+      "s2_burn1": {
+       "duration_s": 56.74,
+       "propellant_kg": 13474.4
+      },
+      "s2_burn2": {
+       "duration_s": 360.13,
+       "propellant_kg": 70725.6
+      },
+      "flip": {
+       "duration_s": 119.91,
+       "propellant_kg": 0.0
+      },
+      "coast": {
+       "duration_s": 103.57,
+       "propellant_kg": 0.0
+      },
+      "entry": {
+       "duration_s": 38.27,
+       "propellant_kg": 23988.6
+      },
+      "aero": {
+       "duration_s": 44.2,
+       "propellant_kg": 0.0
+      },
+      "landing": {
+       "duration_s": 34.48,
+       "propellant_kg": 7137.8
+      }
+     },
+     "active_limits": {
+      "ascent_q": {
+       "peak": 34921.6332,
+       "phase": "ascent",
+       "payload_per_percent_kg": 7.05
+      },
+      "ascent_q_alpha": {
+       "peak": 39995.2936,
+       "phase": "ascent",
+       "payload_per_percent_kg": 0.91
+      },
+      "return_q": {
+       "peak": 69880.0434,
+       "phase": "aero",
+       "payload_per_percent_kg": 16.8
+      },
+      "return_q_alpha": {
+       "peak": 300119.2963,
+       "phase": "aero",
+       "payload_per_percent_kg": 4.27
+      },
+      "return_accel": {
+       "peak": 4.9999,
+       "phase": "entry",
+       "payload_per_percent_kg": 1.62
+      },
+      "return_heat": {
+       "peak": 60000.2277,
+       "phase": "entry",
+       "payload_per_percent_kg": 3.64
+      }
+     },
+     "open_loop": {
+      "insertion_position_error_m": 5.394,
+      "insertion_velocity_error_m_s": 0.151,
+      "touchdown_position_error_m": 18.748,
+      "touchdown_velocity_error_m_s": 0.033
+     },
+     "mesh_error_m": 1.43,
+     "return_propellant_kg": 31126.4
+    },
+    "expendable": {
+     "payload_kg": 23129.1,
+     "liftoff_mass_kg": 520129.1,
+     "staging": {
+      "time_s": 172.67,
+      "speed_m_s": 2988.62,
+      "flight_path_deg": 20.44,
+      "altitude_km": 70.28
+     },
+     "phases": {
+      "rise": {
+       "duration_s": 10.29,
+       "propellant_kg": 22543.6
+      },
+      "ascent": {
+       "duration_s": 162.38,
+       "propellant_kg": 355456.4
+      },
+      "s2_coast": {
+       "duration_s": 7.0,
+       "propellant_kg": 0.0
+      },
+      "s2_burn1": {
+       "duration_s": 38.1,
+       "propellant_kg": 9047.5
+      },
+      "s2_burn2": {
+       "duration_s": 316.52,
+       "propellant_kg": 75152.5
+      }
+     },
+     "active_limits": {
+      "ascent_q": {
+       "peak": 34990.9655,
+       "phase": "ascent",
+       "payload_per_percent_kg": 10.33
+      },
+      "ascent_q_alpha": {
+       "peak": 39998.4125,
+       "phase": "ascent",
+       "payload_per_percent_kg": 1.3
+      },
+      "ascent_accel": {
+       "peak": 4.9997,
+       "phase": "ascent",
+       "payload_per_percent_kg": 0.18
+      }
+     },
+     "open_loop": {
+      "insertion_position_error_m": 8.744,
+      "insertion_velocity_error_m_s": 0.022
+     },
+     "mesh_error_m": 0.05
+    },
+    "rtls": {
+     "payload_kg": 11284.8,
+     "liftoff_mass_kg": 511284.8,
+     "staging": {
+      "time_s": 141.14,
+      "speed_m_s": 1768.86,
+      "flight_path_deg": 39.27,
+      "altitude_km": 59.32
+     },
+     "phases": {
+      "rise": {
+       "duration_s": 9.92,
+       "propellant_kg": 21735.6
+      },
+      "ascent": {
+       "duration_s": 131.22,
+       "propellant_kg": 287577.5
+      },
+      "s2_coast": {
+       "duration_s": 7.0,
+       "propellant_kg": 0.0
+      },
+      "s2_burn1": {
+       "duration_s": 36.6,
+       "propellant_kg": 8691.1
+      },
+      "s2_burn2": {
+       "duration_s": 318.17,
+       "propellant_kg": 75508.9
+      },
+      "flip": {
+       "duration_s": 12.0,
+       "propellant_kg": 0.0
+      },
+      "boostback": {
+       "duration_s": 58.77,
+       "propellant_kg": 42921.7
+      },
+      "coast": {
+       "duration_s": 177.37,
+       "propellant_kg": 0.0
+      },
+      "entry": {
+       "duration_s": 24.1,
+       "propellant_kg": 15881.9
+      },
+      "aero": {
+       "duration_s": 16.22,
+       "propellant_kg": 0.0
+      },
+      "landing": {
+       "duration_s": 38.09,
+       "propellant_kg": 7883.2
+      }
+     },
+     "active_limits": {
+      "ascent_q_alpha": {
+       "peak": 39977.6913,
+       "phase": "ascent",
+       "payload_per_percent_kg": 0.26
+      },
+      "s2_accel": {
+       "peak": 4.99,
+       "phase": "s2_burn2",
+       "payload_per_percent_kg": 0.01
+      },
+      "return_q_alpha": {
+       "peak": 299978.8929,
+       "phase": "entry",
+       "payload_per_percent_kg": 1.15
+      },
+      "return_accel": {
+       "peak": 5.0,
+       "phase": "entry",
+       "payload_per_percent_kg": 2.75
+      }
+     },
+     "open_loop": {
+      "insertion_position_error_m": 3.577,
+      "insertion_velocity_error_m_s": 0.011,
+      "touchdown_position_error_m": 65.17,
+      "touchdown_velocity_error_m_s": 0.104
+     },
+     "mesh_error_m": 2.27,
+     "return_propellant_kg": 66686.9
+    }
+   }
+  },
+  "second_site": {
+   "command": "uv run lvtraj compare configs/generic_rtls.xml --out results/site2 --set launch_site/latitude_deg=69.1 --set launch_site/longitude_deg=15.6 --set recovery/pad_latitude_deg=69.1 --set recovery/pad_longitude_deg=15.55 --set orbit/perigee_km=200 --set orbit/apogee_km=500 --set orbit/inclination_deg=97.5",
+   "written": "2026-12-28",
+   "modes": {
+    "downrange": {
+     "payload_kg": 12623.2,
+     "liftoff_mass_kg": 512623.2,
+     "staging": {
+      "time_s": 157.0,
+      "speed_m_s": 2411.47,
+      "flight_path_deg": 22.92,
+      "altitude_km": 60.51
+     },
+     "phases": {
+      "rise": {
+       "duration_s": 10.03,
+       "propellant_kg": 21972.3
+      },
+      "ascent": {
+       "duration_s": 146.97,
+       "propellant_kg": 321662.0
+      },
+      "s2_coast": {
+       "duration_s": 7.0,
+       "propellant_kg": 0.0
+      },
+      "s2_burn1": {
+       "duration_s": 53.68,
+       "propellant_kg": 12748.0
+      },
+      "s2_burn2": {
+       "duration_s": 371.92,
+       "propellant_kg": 71452.0
+      },
+      "flip": {
+       "duration_s": 119.91,
+       "propellant_kg": 0.0
+      },
+      "coast": {
+       "duration_s": 100.97,
+       "propellant_kg": 0.0
+      },
+      "entry": {
+       "duration_s": 39.91,
+       "propellant_kg": 24994.5
+      },
+      "aero": {
+       "duration_s": 40.96,
+       "propellant_kg": 0.0
+      },
+      "landing": {
+       "duration_s": 35.61,
+       "propellant_kg": 7371.2
+      }
+     },
+     "active_limits": {
+      "ascent_q": {
+       "peak": 34936.1985,
+       "phase": "ascent",
+       "payload_per_percent_kg": 5.87
+      },
+      "ascent_q_alpha": {
+       "peak": 39997.8357,
+       "phase": "ascent",
+       "payload_per_percent_kg": 0.73
+      },
+      "return_q": {
+       "peak": 69883.8825,
+       "phase": "aero",
+       "payload_per_percent_kg": 11.81
+      },
+      "return_q_alpha": {
+       "peak": 300108.5998,
+       "phase": "aero",
+       "payload_per_percent_kg": 4.55
+      },
+      "return_accel": {
+       "peak": 4.9999,
+       "phase": "entry",
+       "payload_per_percent_kg": 1.72
+      },
+      "return_heat": {
+       "peak": 59999.8243,
+       "phase": "entry",
+       "payload_per_percent_kg": 3.52
+      }
+     },
+     "open_loop": {
+      "insertion_position_error_m": 2.472,
+      "insertion_velocity_error_m_s": 0.262,
+      "touchdown_position_error_m": 11.587,
+      "touchdown_velocity_error_m_s": 0.026
+     },
+     "mesh_error_m": 2.25,
+     "return_propellant_kg": 32365.7
+    },
+    "expendable": {
+     "payload_kg": 18790.7,
+     "liftoff_mass_kg": 515790.7,
+     "staging": {
+      "time_s": 172.81,
+      "speed_m_s": 3049.07,
+      "flight_path_deg": 21.18,
+      "altitude_km": 73.31
+     },
+     "phases": {
+      "rise": {
+       "duration_s": 10.16,
+       "propellant_kg": 22262.7
+      },
+      "ascent": {
+       "duration_s": 162.65,
+       "propellant_kg": 355737.3
+      },
+      "s2_coast": {
+       "duration_s": 7.0,
+       "propellant_kg": 0.0
+      },
+      "s2_burn1": {
+       "duration_s": 32.15,
+       "propellant_kg": 7635.1
+      },
+      "s2_burn2": {
+       "duration_s": 322.66,
+       "propellant_kg": 76564.9
+      }
+     },
+     "active_limits": {
+      "ascent_q": {
+       "peak": 34924.6954,
+       "phase": "ascent",
+       "payload_per_percent_kg": 8.62
+      },
+      "ascent_q_alpha": {
+       "peak": 39999.0073,
+       "phase": "ascent",
+       "payload_per_percent_kg": 1.04
+      },
+      "ascent_accel": {
+       "peak": 4.9999,
+       "phase": "ascent",
+       "payload_per_percent_kg": 0.72
+      }
+     },
+     "open_loop": {
+      "insertion_position_error_m": 3.548,
+      "insertion_velocity_error_m_s": 0.009
+     },
+     "mesh_error_m": 0.17
+    },
+    "rtls": {
+     "payload_kg": 8656.7,
+     "liftoff_mass_kg": 508656.7,
+     "staging": {
+      "time_s": 141.28,
+      "speed_m_s": 1783.87,
+      "flight_path_deg": 40.62,
+      "altitude_km": 61.07
+     },
+     "phases": {
+      "rise": {
+       "duration_s": 9.86,
+       "propellant_kg": 21619.3
+      },
+      "ascent": {
+       "duration_s": 131.42,
+       "propellant_kg": 288011.7
+      },
+      "s2_coast": {
+       "duration_s": 7.0,
+       "propellant_kg": 0.0
+      },
+      "s2_burn1": {
+       "duration_s": 32.81,
+       "propellant_kg": 7791.1
+      },
+      "s2_burn2": {
+       "duration_s": 326.95,
+       "propellant_kg": 76408.9
+      },
+      "flip": {
+       "duration_s": 12.0,
+       "propellant_kg": 0.0
+      },
+      "boostback": {
+       "duration_s": 57.81,
+       "propellant_kg": 42224.9
+      },
+      "coast": {
+       "duration_s": 179.32,
+       "propellant_kg": 0.0
+      },
+      "entry": {
+       "duration_s": 24.57,
+       "propellant_kg": 16228.8
+      },
+      "aero": {
+       "duration_s": 15.87,
+       "propellant_kg": 0.0
+      },
+      "landing": {
+       "duration_s": 38.24,
+       "propellant_kg": 7915.4
+      }
+     },
+     "active_limits": {
+      "ascent_q_alpha": {
+       "peak": 39971.0174,
+       "phase": "ascent",
+       "payload_per_percent_kg": 0.2
+      },
+      "s2_accel": {
+       "peak": 4.9938,
+       "phase": "s2_burn2",
+       "payload_per_percent_kg": 0.02
+      },
+      "return_q_alpha": {
+       "peak": 299968.2862,
+       "phase": "entry",
+       "payload_per_percent_kg": 0.93
+      },
+      "return_accel": {
+       "peak": 5.0,
+       "phase": "entry",
+       "payload_per_percent_kg": 2.31
+      }
+     },
+     "open_loop": {
+      "insertion_position_error_m": 4.109,
+      "insertion_velocity_error_m_s": 0.263,
+      "touchdown_position_error_m": 63.091,
+      "touchdown_velocity_error_m_s": 0.1
+     },
+     "mesh_error_m": 2.82,
+     "return_propellant_kg": 66369.0
+    }
+   }
+  }
+ }
+}
