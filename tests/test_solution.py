@@ -1,0 +1,151 @@
+"""Checks every boundary condition and limit of the solved example case, in all recovery modes, against reference.py."""
+import json
+import numpy as np
+import pytest
+import reference as ref
+from conftest import ROOT
+from lvtraj import report
+
+
+def stack2(sol):
+    s2 = sol.cfg.stage2
+    return s2.dry_mass_kg + s2.propellant_kg + s2.fairing_mass_kg + sol.payload_kg
+
+
+def test_insertion_orbit(sol):
+    o = sol.cfg.orbit
+    perigee, apogee, inclination = ref.orbit(sol.cfg, sol.phases["s2_burn2"])
+    assert perigee == pytest.approx(o.perigee_km * 1e3, abs=100)
+    assert apogee == pytest.approx(o.apogee_km * 1e3, abs=100)
+    assert inclination == pytest.approx(o.inclination_deg, abs=1e-3)
+
+
+def test_liftoff_state(sol):
+    s1, d = sol.cfg.stage1, sol.phases["rise"]
+    hardware = sol.cfg.recovery.recovery_hardware_kg if "landing" in sol.phases else 0
+    assert d.r[:, 0] == pytest.approx([0, 0, 0], abs=0.01) and d.v[:, 0] == pytest.approx([0, 0, 0], abs=1e-4)
+    assert d.m[0] == pytest.approx(s1.dry_mass_kg + hardware + s1.propellant_kg + stack2(sol), abs=1)
+    assert d.r[2, -1] == pytest.approx(sol.cfg.ascent.vertical_rise_m, abs=0.1)
+    assert np.allclose(d.b.T, [0, 0, 1])
+
+
+def test_stage2_masses(sol):
+    s2, p = sol.cfg.stage2, sol.phases
+    assert p["s2_coast"].m[0] == pytest.approx(stack2(sol), abs=1)
+    assert p["s2_burn1"].m[-1] - p["s2_burn2"].m[0] == pytest.approx(s2.fairing_mass_kg, abs=1)
+    assert p["s2_burn2"].m[-1] == pytest.approx(s2.dry_mass_kg + s2.residual_kg + sol.payload_kg, abs=1)
+
+
+def test_stage1_final_mass(sol):
+    """The optimum uses all propellant that is not residual or reserve, so this is an equality."""
+    s1, r, p = sol.cfg.stage1, sol.cfg.recovery, sol.phases
+    if "landing" in p:
+        assert p["flip"].m[0] == pytest.approx(p["ascent"].m[-1] - stack2(sol), abs=1)
+        assert p["landing"].m[-1] == pytest.approx(
+            s1.dry_mass_kg + r.recovery_hardware_kg + s1.residual_kg + r.landing_reserve_kg, abs=1)
+    else:
+        assert p["ascent"].m[-1] - stack2(sol) == pytest.approx(s1.dry_mass_kg + s1.residual_kg, abs=1)
+
+
+def test_propellant_flow_and_throttle(sol):
+    for name, d in sol.phases.items():
+        n, engine, throttle_max = ref.propulsion(sol.cfg, name)
+        used = d.m[0] - d.m[-1]
+        if n == 0:
+            assert used == pytest.approx(0, abs=0.1), name
+            continue
+        flow = n * engine.thrust_vac_N / (engine.isp_vac_s * ref.G0)
+        assert used == pytest.approx(flow * ref.integrate(d, d.th), abs=1), name
+        assert d.th.min() >= engine.throttle_min - 1e-6 and d.th.max() <= throttle_max + 1e-6, name
+
+
+def test_branches_are_continuous(sol):
+    p = sol.phases
+    stage2 = ["rise", "ascent", "s2_coast", "s2_burn1", "s2_burn2"]
+    stage1 = ["ascent"] + [n for n in ref.RETURN if n in p]
+    for branch in (stage2, stage1):
+        for a, b in zip(branch, branch[1:]):
+            assert np.linalg.norm(p[a].r[:, -1] - p[b].r[:, 0]) < 0.1, (a, b)
+            assert np.linalg.norm(p[a].v[:, -1] - p[b].v[:, 0]) < 1e-3, (a, b)
+            assert np.linalg.norm(p[a].b[:, -1] - p[b].b[:, 0]) < 1e-5, (a, b)
+
+
+def test_attitude_rate(sol):
+    margin = 1.02        # the NLP bounds the chord instead of the angle; set to 1.001 when #21 is fixed
+    for name, d in sol.phases.items():
+        if name == "rise":
+            continue
+        limit = (sol.cfg.recovery if name in ref.RETURN else sol.cfg.ascent).max_attitude_rate_deg_s
+        angle = np.degrees(2 * np.arcsin(np.linalg.norm(np.diff(d.b, axis=1), axis=0) / 2))
+        assert (angle / (np.diff(d.s) * d.T)).max() <= margin * limit, name
+        assert np.linalg.norm(d.b, axis=0) == pytest.approx(1, abs=1e-5), name
+
+
+def test_angle_of_attack(sol):
+    c = sol.cfg
+    for name, sign, limit in (("ascent", 1, c.ascent.max_alpha_deg), ("entry", -1, c.recovery.max_alpha_deg),
+                              ("aero", -1, c.recovery.max_alpha_deg)):
+        if name in sol.phases:
+            d = sol.phases[name]
+            cos = sign * (d.v * d.b).sum(axis=0) / np.linalg.norm(d.v, axis=0)
+            assert np.degrees(np.arccos(np.clip(cos, -1, 1))).max() <= limit + 0.05, name
+
+
+def test_path_limits(sol):
+    for x in sol.cfg.path_constraints.limits:
+        for name in x.phases:
+            if name in sol.phases:
+                peak = ref.path_quantity(sol.cfg, name, sol.phases[name], x.quantity).max()
+                assert peak <= 1.005 * x.value, (x.id, name)
+
+
+def test_reported_peaks(sol):
+    """report.summary must show the peaks that the trajectory really has."""
+    for x in report.summary(sol, report.histories(sol))["limits"]:
+        phase = x["peak_phase"]
+        peak = ref.path_quantity(sol.cfg, phase, sol.phases[phase], x["quantity"]).max()
+        assert x["peak"] == pytest.approx(peak, rel=1e-3), x["id"]
+
+
+def test_fairing_heat_flux(sol):
+    margin = 1.05        # atmosphere mismatch above 86 km; set to 1.005 when #9 is fixed
+    rho, _, _, speed = ref.flow(sol.cfg, sol.phases["s2_burn2"])
+    assert (0.5 * rho * speed ** 3).max() <= margin * sol.cfg.ascent.fairing_heat_flux_W_m2
+
+
+@pytest.mark.parametrize("mode", ["downrange", "rtls"])
+def test_touchdown(solutions, mode):
+    sol = solutions(mode)
+    c, r, d = sol.cfg, sol.cfg.recovery, sol.phases["landing"]
+    x = ref.to_ecef(c, d.r[:, -1])
+    if mode == "rtls":
+        assert np.linalg.norm(x - ref.ecef(r.pad_latitude_deg, r.pad_longitude_deg, r.pad_altitude_m)) < 1
+    else:
+        assert ref.geodetic_height(x) == pytest.approx(0, abs=1)
+    normal = x / [1, 1, (1 - ref.FLAT) ** 2]
+    up = ref.pad_axes(c).T @ (normal / np.linalg.norm(normal))
+    assert d.v[:, -1] == pytest.approx(-r.touchdown_speed_m_s * up, abs=0.01)
+    assert np.degrees(np.arccos(min(1, d.b[:, -1] @ up))) <= r.max_landing_tilt_deg + 0.05
+
+
+def test_phase_durations(sol):
+    c, p = sol.cfg, sol.phases
+    assert p["s2_coast"].T == pytest.approx(c.ascent.separation_coast_s, abs=1e-3)
+    if "flip" in p:
+        assert p["flip"].T >= c.recovery.min_flip_s - 0.01
+    for name in ("boostback", "entry", "landing"):
+        if name in p:
+            burn = getattr(c.recovery, name)
+            assert burn.min_duration_s - 0.01 <= p[name].T <= burn.max_duration_s + 0.01, name
+
+
+def test_open_loop_flight(sol):
+    e = report.open_loop(sol)
+    assert e["insertion_velocity_error_m_s"] < 0.5
+    assert e.get("touchdown_position_error_m", 0) < 200
+
+
+def test_payload_matches_baseline(sol):
+    """An intended change needs a new baseline, which needs the owner's approval (docs/validation.md)."""
+    baseline = json.loads((ROOT / "docs/baseline.json").read_text())["cases"]["example"]["modes"]
+    assert sol.payload_kg == pytest.approx(baseline[sol.cfg.recovery.mode]["payload_kg"], abs=5)

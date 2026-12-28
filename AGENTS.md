@@ -8,8 +8,8 @@ Instructions for coding agents in this repository. Usage and modelling limits ar
 control problem (CasADi, IPOPT). It is used offline for preliminary performance and design work. Onboard guidance
 and 6-DoF are out of scope.
 
-The main risk is a run that converges and passes the tests but is physically wrong. The tests alone do not guard
-payload: compare every change with the baseline ([docs/validation.md](docs/validation.md)).
+The main risk is a run that converges and passes the tests but is physically wrong. The tests cover the example case
+only: compare every change with the baseline ([docs/validation.md](docs/validation.md)).
 
 ## Commands
 
@@ -20,6 +20,7 @@ uv run lvtraj solve configs/generic_rtls.xml --out results/rtls    # smoke test,
 uv run lvtraj compare configs/generic_rtls.xml --out results       # all three modes, about 40 s
 uv run python scripts/diff_results.py results                      # compare with docs/baseline.json
 uv run python scripts/diff_results.py before/ after/               # compare two result folders
+uv run python scripts/inject_errors.py                             # do the tests notice errors? about 12 min
 uv run ruff check .                                                # error rules only
 ```
 

@@ -68,7 +68,7 @@ durations, unverified).
 **For either option, decide with the owner first:**
 - What `<limit phases="...">` means for an integral: one cumulative integral over the listed phases, starting where,
   and whether non-contiguous phases are allowed. `config._check` ("once per phase") must follow.
-- Reporting: `report.summary` treats every limit as a per-phase peak, and `test_rtls_solution` asserts
+- Reporting: `report.summary` treats every limit as a per-phase peak, and `test_path_limits` asserts
   `peak <= 1.005 x limit` on every limit. An integral needs its own reported value (cumulative, numpy quadrature of
   the reported flux) and its own acceptance threshold. Simpson on columns versus the reported value differs by the
   spline/US76 density difference (`docs/formulation.md`).

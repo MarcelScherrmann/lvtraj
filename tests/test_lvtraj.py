@@ -1,24 +1,11 @@
-import sys
-from pathlib import Path
 import numpy as np
 import pytest
-ROOT = Path(__file__).parents[1]
-sys.path.insert(0, str(ROOT))
-from lvtraj import config, models as M, report, verify          # noqa: E402
-from lvtraj.ocp import SolveError                               # noqa: E402
-from lvtraj.problem import Mission                              # noqa: E402
+from conftest import CASE, solve
+from lvtraj import config, models as M, report, verify
+from lvtraj.ocp import SolveError
+from lvtraj.problem import Mission
 
-CASE = ROOT / "configs/generic_rtls.xml"
 quiet = lambda *a: None
-
-
-def solve(**ov):
-    return Mission(config.load(CASE, ov.get("ov", {})), log=quiet).solve(warm=ov.get("warm"))
-
-
-@pytest.fixture(scope="module")
-def rtls():
-    return solve()
 
 
 def test_atmosphere_reference_values():
@@ -31,44 +18,39 @@ def test_geodetic_round_trip():
     assert M.ecef_to_geodetic(M.geodetic_to_ecef(69.1, 15.6, 2e5)) == pytest.approx((69.1, 15.6, 2e5), abs=1e-3)
 
 
-def test_two_physics_implementations_agree():
+def random_states(n=40, seed=1):
+    """States below 86 km, where both implementations use the same standard atmosphere."""
+    rng = np.random.default_rng(seed)
+    for _ in range(n):
+        b = rng.normal(size=3)
+        yield (np.r_[rng.uniform(-2e5, 2e5, 2), rng.uniform(1e3, 7.5e4)], rng.uniform(-1500, 1500, 3),
+               b / np.linalg.norm(b), rng.uniform(0.4, 1))
+
+
+PHASES = ("ascent", "s2_burn2", "flip", "boostback", "entry", "aero", "landing")
+
+
+@pytest.mark.parametrize("name", PHASES)
+def test_two_physics_implementations_agree(name):
+    """Compare the sensed acceleration, because gravity would hide errors in the forces."""
     mis = Mission(config.load(CASE), log=quiet)
-    rng = np.random.default_rng(1)
-    for name in ("ascent", "boostback", "aero", "landing", "s2_burn2"):
-        f, g = mis.phase(name).rhs, mis.np_rhs(name)
-        for _ in range(20):
-            r = np.r_[rng.uniform(-2e5, 2e5, 2), rng.uniform(1e3, 1.2e5)]
-            v, b = rng.uniform(-1500, 1500, 3), rng.normal(size=3)
-            b /= np.linalg.norm(b)
-            a = np.array(f(r, v, 4e4, b, 0.7)[0]).ravel()
-            assert a == pytest.approx(g(np.r_[r, v, 4e4], b, 0.7), rel=2e-2, abs=1e-2)
+    f, g = mis.phase(name).rhs, mis.np_rhs(name)
+    for r, v, b, th in random_states():
+        def both(m):
+            return np.array(f(r, v, m, b, th)[0]).ravel(), g(np.r_[r, v, m], b, th)
+        (a1, a2), (g1, g2) = both(4e4), both(1e30)               # the huge mass leaves gravity and frame terms only
+        assert np.linalg.norm(g1[3:6] - g2[3:6]) < 1e-8
+        s1, s2 = a1[3:6] - g1[3:6], a2[3:6] - g2[3:6]
+        assert np.linalg.norm(s1 - s2) <= 5e-3 * np.linalg.norm(s2) + 1e-6
+        assert a1[:3] == pytest.approx(a2[:3]) and a1[6] == pytest.approx(a2[6], rel=1e-9)
 
 
-def test_rtls_solution(rtls):
-    H = report.histories(rtls)
-    s = report.summary(rtls, H)
-    assert 9000 < s["payload_kg"] < 13000
-    for x in s["limits"]:
-        assert x["peak"] <= 1.005 * x["limit"], x["id"]
-    assert H["landing"]["lon_deg"][-1] == pytest.approx(-80.62, abs=1e-5)
-    assert s["open_loop_check"]["touchdown_position_error_m"] < 200
-    assert s["open_loop_check"]["insertion_velocity_error_m_s"] < 0.5
-
-
-def test_mass_budget(rtls):
-    c, p = rtls.cfg, rtls.phases
-    burned = sum(d.m[0] - d.m[-1] for n, d in p.items() if not n.startswith("s2"))
-    left = p["landing"].m[-1] - c.stage1.dry_mass_kg - c.recovery.recovery_hardware_kg
-    assert burned + left == pytest.approx(c.stage1.propellant_kg, abs=1)
-    assert left >= c.stage1.residual_kg + c.recovery.landing_reserve_kg - 1
-
-
-def test_constraint_price_matches_finite_difference():
+def test_constraint_price_matches_finite_difference(solutions):
     """The reported payload value of a limit must equal the change found by re-solving."""
-    base = solve(ov={"recovery/mode": "downrange"})
+    base = solutions("downrange")
     key = "path_constraints/limit[@id='return_q']"
-    up = solve(ov={"recovery/mode": "downrange", key: 70700}, warm=base)
-    dn = solve(ov={"recovery/mode": "downrange", key: 69300}, warm=base)
+    up = solve({"recovery/mode": "downrange", key: 70700}, warm=base)
+    dn = solve({"recovery/mode": "downrange", key: 69300}, warm=base)
     fd = (up.payload_kg - dn.payload_kg) / 2
     assert base.stats["payload_per_percent_kg"]["return_q"] == pytest.approx(fd, rel=0.1)
 
@@ -98,4 +80,4 @@ def test_bad_input_fails(ov):
 def test_infeasible_limit_fails_loudly(rtls):
     ov = {"path_constraints/limit[@id='return_heat']": 500, "numerics/ipopt_max_iter": 150}
     with pytest.raises(SolveError):
-        solve(ov=ov, warm=rtls)
+        solve(ov, warm=rtls)
