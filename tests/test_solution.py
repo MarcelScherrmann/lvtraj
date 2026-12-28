@@ -3,7 +3,7 @@ import json
 import numpy as np
 import pytest
 import reference as ref
-from conftest import ROOT
+from conftest import ROOT, solve
 from lvtraj import report
 
 
@@ -12,12 +12,29 @@ def stack2(sol):
     return s2.dry_mass_kg + s2.propellant_kg + s2.fairing_mass_kg + sol.payload_kg
 
 
-def test_insertion_orbit(sol):
+def test_phases_flown(solutions):
+    """Other tests skip phases that a mode does not have, so a phase lost by mistake must fail here."""
+    stage2 = ["rise", "ascent", "s2_coast", "s2_burn1", "s2_burn2"]
+    assert list(solutions("expendable").phases) == stage2
+    assert list(solutions("downrange").phases) == stage2 + ["flip", "coast", "entry", "aero", "landing"]
+    assert list(solutions("rtls").phases) == stage2 + ["flip", "boostback", "coast", "entry", "aero", "landing"]
+
+
+def check_orbit(sol):
     o = sol.cfg.orbit
     perigee, apogee, inclination = ref.orbit(sol.cfg, sol.phases["s2_burn2"])
     assert perigee == pytest.approx(o.perigee_km * 1e3, abs=100)
     assert apogee == pytest.approx(o.apogee_km * 1e3, abs=100)
     assert inclination == pytest.approx(o.inclination_deg, abs=1e-3)
+
+
+def test_insertion_orbit(sol):
+    check_orbit(sol)
+
+
+def test_insertion_elliptic_orbit():
+    """The example orbit is circular, which cannot show an ignored apogee."""
+    check_orbit(solve({"recovery/mode": "expendable", "orbit/apogee_km": 500}))
 
 
 def test_liftoff_state(sol):
@@ -60,7 +77,9 @@ def test_propellant_flow_and_throttle(sol):
 
 
 def test_branches_are_continuous(sol):
+    """Mass steps at staging and fairing jettison are checked in the mass tests."""
     p = sol.phases
+    steps = {("ascent", "s2_coast"), ("ascent", "flip"), ("s2_burn1", "s2_burn2")}
     stage2 = ["rise", "ascent", "s2_coast", "s2_burn1", "s2_burn2"]
     stage1 = ["ascent"] + [n for n in ref.RETURN if n in p]
     for branch in (stage2, stage1):
@@ -68,6 +87,12 @@ def test_branches_are_continuous(sol):
             assert np.linalg.norm(p[a].r[:, -1] - p[b].r[:, 0]) < 0.1, (a, b)
             assert np.linalg.norm(p[a].v[:, -1] - p[b].v[:, 0]) < 1e-3, (a, b)
             assert np.linalg.norm(p[a].b[:, -1] - p[b].b[:, 0]) < 1e-5, (a, b)
+            assert (a, b) in steps or p[a].m[-1] == pytest.approx(p[b].m[0], abs=0.1), (a, b)
+
+
+def test_altitude_floor(sol):
+    for name, d in sol.phases.items():
+        assert ref.geodetic_height(ref.to_ecef(sol.cfg, d.r)).min() > -1, name
 
 
 def test_attitude_rate(sol):
@@ -100,11 +125,30 @@ def test_path_limits(sol):
 
 
 def test_reported_peaks(sol):
-    """report.summary must show the peaks that the trajectory really has."""
-    for x in report.summary(sol, report.histories(sol))["limits"]:
-        phase = x["peak_phase"]
-        peak = ref.path_quantity(sol.cfg, phase, sol.phases[phase], x["quantity"]).max()
-        assert x["peak"] == pytest.approx(peak, rel=1e-3), x["id"]
+    """report.summary must show every limit, with the largest peak of all its phases and the phase it occurs in."""
+    reported = {x["id"]: x for x in report.summary(sol, report.histories(sol))["limits"]}
+    expected = {}
+    for x in sol.cfg.path_constraints.limits:
+        peaks = {n: ref.path_quantity(sol.cfg, n, sol.phases[n], x.quantity).max() for n in x.phases if n in sol.phases}
+        if peaks:
+            expected[x.id] = peaks
+    assert set(reported) == set(expected)
+    for i, peaks in expected.items():
+        assert reported[i]["peak"] == pytest.approx(max(peaks.values()), rel=1e-3), i
+        assert peaks[reported[i]["peak_phase"]] == pytest.approx(max(peaks.values()), rel=1e-3), i
+
+
+def test_reported_acceleration(sol):
+    """Every column of every phase. Shows a wrong engine or aero table, which both physics versions would share."""
+    for name, h in report.histories(sol).items():
+        expected = ref.path_quantity(sol.cfg, name, sol.phases[name], "axial_accel_g")
+        assert np.abs(h["axial_accel_g"]) == pytest.approx(expected, abs=1e-3), name
+
+
+def test_reported_landing_site(rtls):
+    r, site = rtls.cfg.recovery, report.summary(rtls, report.histories(rtls))["landing_site"]
+    assert site["lat_deg"] == pytest.approx(r.pad_latitude_deg, abs=1e-5)
+    assert site["lon_deg"] == pytest.approx(r.pad_longitude_deg, abs=1e-5)
 
 
 def test_fairing_heat_flux(sol):

@@ -20,7 +20,7 @@ uv run lvtraj solve configs/generic_rtls.xml --out results/rtls    # smoke test,
 uv run lvtraj compare configs/generic_rtls.xml --out results       # all three modes, about 40 s
 uv run python scripts/diff_results.py results                      # compare with docs/baseline.json
 uv run python scripts/diff_results.py before/ after/               # compare two result folders
-uv run python scripts/inject_errors.py                             # do the tests notice errors? about 12 min
+uv run python scripts/inject_errors.py                             # do the tests notice errors? about 20 min
 uv run ruff check .                                                # error rules only
 ```
 
