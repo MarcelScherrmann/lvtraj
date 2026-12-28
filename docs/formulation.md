@@ -46,7 +46,7 @@ m' = -n th T_vac / (Isp_vac G0)
 - Difference NLP vs `us76` (checked for this document): density at most 0.24 % below 86 km, up to 5 % between table
   knots above 100 km (cubic versus linear interpolation in `ln rho`).
 
-## Path quantities (`models.rhs` outputs, used in `ocp.NLP.add`)
+## Path quantities (built in `ocp.NLP.add` from `models.rhs` outputs)
 
 | Quantity | Expression | Constraint in `NLP.add` |
 |---|---|---|
@@ -56,7 +56,12 @@ m' = -n th T_vac / (Isp_vac G0)
 | `q_alpha_Pa_deg` | `qa2 = (0.5 rho)^2 V^2 abs(v_perp)^2 = (q sin(alpha))^2` | `qa2 / radians(L)^2 <= 1` (squared) |
 
 `r_n` is `path_constraints/return_nose_radius_m` for phases in `RETURN`, otherwise `ascent_nose_radius_m`
-(`Mission.phase`). Limits apply at every column (nodes and midpoints), not in between.
+(`Mission.phase`). Heat flux is assembled in `NLP.add` from `rho`, `V` and `Phase.heat_k`, so Sutton-Graves sits in
+`ocp.py` (backlog). Limits apply at every column (nodes and midpoints), not in between.
+
+`Mission.phase` passes each phase every limit whose `phases` list names it; `NLP.add` raises `ValueError` for a
+quantity it has no branch for. A limit naming a phase absent in the current mode (e.g. `boostback` in downrange)
+is skipped without a message. All limits are pointwise; there is no integrated quantity yet.
 
 ## Transcription (`ocp.NLP.add`)
 
@@ -133,7 +138,8 @@ IPOPT, exact derivatives. `tol` and `max_iter` from XML. **Hard-coded**: `accept
 1e-4 with warm-start bound pushes 1e-5. Anything but `Solve_Succeeded` raises `SolveError` listing the five largest
 scaled violations.
 
-**Payload value of a limit** ("payload for +1 %"): `NLP.solve` sums `abs(lambda)` of all columns of a limit id;
+**Payload value of a limit** ("payload for +1 %"): `NLP.solve` sums `abs(lambda)` over every constraint whose name
+contains `:limit:`, grouped by the text after the last colon (the limit id; the prefix is not parsed);
 `Mission._run` multiplies by 100 (objective is payload/1e4, relaxation 1 %) and by 2 for `q_alpha` (squared
 constraint). For `axial_accel_g` the sum includes the lower bound.
 

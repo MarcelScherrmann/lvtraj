@@ -1,13 +1,14 @@
 ---
 name: validate-change
 description: Validate a change to lvtraj against tests, the recorded baseline, mesh and guess sensitivity and plausibility checks, then write the before/after report. Use after any code or input change that can affect a solution, before calling it done.
-argument-hint: "[physics|solver|other]"
+argument-hint: "[physics] [solver] | other"
 allowed-tools: Bash(uv run *), Bash(git diff *), Bash(git status *), Read
 ---
 
 # Validate a change
 
-Kind of change: $ARGUMENTS (physics or solver changes run steps 4 and 5; others may skip them). Thresholds and
+Kind of change: $ARGUMENTS (physics and/or solver changes run steps 4 and 5; `other` may skip them; a physics change
+also runs `uv run pytest -k two_physics` first). Thresholds and
 reasons are in `docs/validation.md`; do not restate or relax them. Work in `results/` (git-ignored) or a scratch folder.
 Run solves in the background.
 

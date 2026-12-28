@@ -12,10 +12,8 @@ per-phase constraints.
 
 ## Decide first
 
-- **Pointwise or integrated?** `NLP.add` constrains values at every column. An integrated quantity (heat load,
-  `integral q_dot dt`) cannot be a pointwise limit. It needs an extra state, so the defects, scaling, links between
-  phases, guess and `verify.make_rhs` all change. That is a larger change: plan it as new physics
-  (`docs/architecture.md`, "How to extend").
+- **Pointwise or integrated?** The steps below are for pointwise quantities (a value at every column). An integrated
+  quantity (heat load, `integral q_dot dt`) is different: see "Integrated quantities" at the end.
 - **Smooth?** No `abs`, `max` or `sqrt` of quantities that can reach zero. Square it if needed (decision 0004).
 - **Linear in the limit value?** If not (squared, reciprocal), the payload value needs a factor in `Mission._run`.
 - **One- or two-sided?** State it. `axial_accel_g` is two-sided today, which is easy to miss.
@@ -29,9 +27,10 @@ per-phase constraints.
    scaled to order 1 and named `f"{p.name}:limit:{lid}"`, with bounds `(low, 1)`.
 4. `lvtraj/problem.py`, `Mission._run`: add the factor to `sq` if the constraint is not linear in the limit. If a
    phase needs per-phase data (as `heat_k`), set it in `Mission.phase`.
-5. `lvtraj/report.py`: add a column to `COLS`, compute it in `histories` with the numpy physics (`np_rhs`,
-   `M.us76`), not the CasADi expression, and add `QUANT[quantity] = column`. `summary`, the plots and
-   `unconstrained_peaks` then pick it up.
+5. `lvtraj/report.py`: add a column to `COLS`, compute it in `histories` with the numpy physics (`Mission.np_rhs`,
+   `models.us76`), not the CasADi expression, and add `QUANT[quantity] = column`. `summary` (peak = max abs per
+   phase, active above 0.995 x limit), the plots (horizontal limit line per phase) and `unconstrained_peaks` then
+   pick it up. This reported value is the independent check of the NLP expression (rule 4 applies to it too).
 6. `configs/generic_rtls.xml`: add a limit only if the owner agrees, because it changes the baseline.
 7. `tests/test_lvtraj.py`: add a test that a limit on the new quantity is respected (peak <= 1.005 x limit) and that
    its payload value matches a finite difference, as `test_constraint_price_matches_finite_difference` does. Add
@@ -40,6 +39,38 @@ per-phase constraints.
 
 ## Validate
 
-Run the `validate-change` skill with `solver`. With no new limit in the example XML, payload must be unchanged to
+Run the `validate-change` skill with `solver` (add `physics` if `models.py` or `verify.py` changed). To make the
+limit active, solve an edited copy of the example case in a scratch folder: `--set` cannot add a limit
+(`docs/validation.md`). With no new limit in the example XML, payload must be unchanged to
 within 5 kg. Then solve once with the new limit set tight enough to be active, and check: the peak is at the limit,
 the payload value is positive and plausible, and no phase was left unconstrained by mistake.
+
+## Integrated quantities (heat load)
+
+None exists yet, and the design is not agreed (`docs/backlog.md`). Present both options to the owner and record the
+choice in `docs/decisions/`.
+
+**A. Quadrature, no new state.** In `Mission.build`, sum the flux over the columns with the transcription's own
+Simpson weights: `Q = sum_p T_p SCALE_T sum_k mesh_k / 6 (qdot_0 + 4 qdot_m + qdot_1)`, with `qdot` from
+`d[n]["o"]["rho"]`, `["V"]` and `Phase.heat_k`. Constrain `Q / L <= 1`, linear in `L` (factor 1 in `Mission._run`),
+named `...:limit:<id>` so that `NLP.solve` prices it. No change to states, guess, links or `verify`. The quantity must
+be kept out of the `NLP.add` loop, which raises `ValueError` for quantities it does not know (`Mission.phase` forwards
+every limit naming the phase).
+
+**B. Extra state `Q' = qdot`.** Larger change. The 7-state layout is hard-coded in: `ocp.NLP.add` (`x`, `sc`, the
+`repmat(..., 7, 1)`), `ocp.PhaseData` and `resample`, the `PhaseData` construction in `NLP.solve`, `models.rhs`
+(`dx`), `verify.make_rhs` (would need `heat_k`), `verify.node` and `interval_errors` (error metric covers r and v
+only), `guess.fly`, `Guess.ascent` and `Guess.back` (`cut`, kinematic landing), `report.open_loop` (index arithmetic
+on `y`), warm starts from older results, plus links in `Mission.build` (`Q = 0` at the first listed phase, continuous
+across phases, `Q_end / L <= 1`). Needs a state scale (no documented value; estimate from baseline flux and
+durations, unverified).
+
+**For either option, decide with the owner first:**
+- What `<limit phases="...">` means for an integral: one cumulative integral over the listed phases, starting where,
+  and whether non-contiguous phases are allowed. `config._check` ("once per phase") must follow.
+- Reporting: `report.summary` treats every limit as a per-phase peak, and `test_rtls_solution` asserts
+  `peak <= 1.005 x limit` on every limit. An integral needs its own reported value (cumulative, numpy quadrature of
+  the reported flux) and its own acceptance threshold. Simpson on columns versus the reported value differs by the
+  spline/US76 density difference (`docs/formulation.md`).
+- Whether the limit should apply in modes where some listed phases are absent (currently skipped silently).
+- Check afterwards whether `coast` or `aero` move onto their hard-coded duration bounds.

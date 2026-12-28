@@ -36,7 +36,7 @@ uv run ruff check lvtraj tests scripts                             # error rules
    Neither may call the other.
 5. **Keep `ocp.py` generic.** Mission logic belongs in `problem.py`.
 6. **Keep the NLP smooth.** No `abs`, `if`, `max` or unguarded `sqrt` on optimised quantities. Fit tables with
-   splines.
+   splines. The one accepted exception is clamping a table argument to its range (`models.SXSpline`).
 7. **Plan physics and NLP changes first.** Before writing code that changes equations, constraints, scaling or the
    objective, show the owner the equations, the scaling and the tests you will add, and wait for agreement.
 8. **Report before and after.** For any change that can affect a solution, report payload, staging state, phase

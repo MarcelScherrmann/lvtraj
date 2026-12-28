@@ -21,6 +21,11 @@ Confirmed against the code at 0.1.0 unless marked otherwise.
       `ln rho` between table knots).
 - [ ] **`axial_accel_g` limit is two-sided** in `NLP.add` (-L <= a <= L), but the comments in `vehicle.xsd` and the
       example XML call every limit an upper bound. Intent unverified; document or change with the owner.
+- [ ] **Limits naming an absent phase are skipped silently** (`Mission.phase`, `report.summary`), e.g. a limit on
+      `boostback` only in downrange mode. Conflicts with "fail, never fall back".
+- [ ] **Sutton-Graves heat flux is assembled in `ocp.NLP.add`** (via `Phase.heat_k`), mission physics in the
+      generic module (rule 5). Reported heat flux in `report.histories` is a third copy, and `verify.make_rhs`
+      computes no path quantities, so heat flux is not cross-checked.
 - [ ] **Limits apply at nodes and midpoints only**, so small overshoots in between are possible.
 - [ ] **`Guess.ascent` always launches northbound.**
 - [ ] **Local optima, no automatic multi-start.**
@@ -34,7 +39,9 @@ Confirmed against the code at 0.1.0 unless marked otherwise.
 
 Confirm priority before starting any of these.
 
-- Heat-load limit (an extra integrated state) and an impact-point corridor constraint
+- Heat-load limit and an impact-point corridor constraint. Heat-load design open: Simpson quadrature of the flux over
+  the columns in `Mission.build` versus an extra integrated state (see the `add-path-constraint` skill). Record the
+  choice as a decision.
 - Optional entry burn, to compare burn sequences
 - Thrust-dependent retropropulsion drag table instead of one factor
 - Payload sensitivities to Isp, drag and dry mass, to replace fixed reserves

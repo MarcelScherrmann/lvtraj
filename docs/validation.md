@@ -51,7 +51,12 @@ that changes quickly between collocation points.
 | `test_infeasible_limit_fails_loudly` | heat limit 500 W/m2 raises `SolveError` (slow) | |
 
 The full suite takes about 2 minutes on the 8-core WSL machine used on 2026-12-28. `-k "not price and not infeasible"`
-skips the two slow tests.
+skips the two slow tests. The filter matches test names: when adding a slow test, extend the expression in
+`AGENTS.md` instead of choosing a name to fit it.
+
+**Testing a new input or limit.** `--set` only overrides elements that already exist (exactly one match), so it cannot
+add a limit. Copy the example case to a scratch folder or `results/`, edit the copy, and solve that. In a test, write a
+temporary XML (pytest `tmp_path`). Do not add case files to `configs/` without the owner's agreement.
 
 ## Plausibility checks on a result
 
