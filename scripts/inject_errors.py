@@ -2,9 +2,11 @@
 
 Each error is applied to a temporary copy of the repository, and the fast tests are run on it. An error counts as
 caught only if a test other than the baseline comparison fails, because the baseline says that a result changed, not
-that it is wrong. Exit code 1 when an error is not caught, or when the unchanged code fails.
+that it is wrong.
+When a case no longer solves, the solution tests fail without having checked anything. This is shown, and the error then
+counts as caught only if another test fails too. Exit code 1 when an error is not caught, or when the unchanged code fails.
 
-    uv run python scripts/inject_errors.py                    # all errors, about 12 min on 2 cores
+    uv run python scripts/inject_errors.py                    # all errors, about 20 min on 2 cores
     uv run python scripts/inject_errors.py --only inclination # names containing this text
     uv run python scripts/inject_errors.py --list
 
@@ -22,6 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_TEST = "test_payload_matches_baseline"
+UNSOLVED = "case does not solve|SolveError|GuessError"      # in a failure message: the test could not check anything
 
 # name: (file in lvtraj/, original text, replacement). The original text must occur exactly once.
 ERRORS = {
@@ -42,6 +45,13 @@ ERRORS = {
     "fairing not dropped": ("problem.py", "mass(\"s2_burn1\", -1) + c.stage2.fairing_mass_kg", "mass(\"s2_burn1\", -1)"),
     "fairing heat flux not limited": ("problem.py", "c.ascent.fairing_heat_flux_W_m2,\n                  -np.inf, 1)",
                                       "c.ascent.fairing_heat_flux_W_m2,\n                  -np.inf, np.inf)"),
+    "apogee ignored": ("problem.py", "vp = np.sqrt(M.MU * (2 / rp - 2 / (rp + ra)))", "vp = np.sqrt(M.MU / rp)"),
+    "5 kg gained at return links": ("problem.py", "(mass(a, -1) - mass(b, 0)) / 1e4", "(mass(a, -1) - mass(b, 0) + 5) / 1e4"),
+    "descent aero table in ascent": ("problem.py", "s1.engine_count, s1.aero_ascent", "s1.engine_count, s1.aero_descent"),
+    "longitude sign in report": ("report.py", "t + s * d.T, la, lo, h,", "t + s * d.T, la, -lo, h,"),
+    "report shows the smallest peak": ("report.py", "n = max(peak, key=peak.get)", "n = min(peak, key=peak.get)"),
+    "wrong ratio of specific heats": ("models.py", "GAMMA = 287.05287, 1.4", "GAMMA = 287.05287, 1.2"),
+    "J2 halved in both versions": ("models.py", "J2 = 1.08262982e-3", "J2 = 0.54131491e-3"),
     "G0 wrong in both versions": ("models.py", "G0 = 9.80665", "G0 = 10.0"),
     "J2 sign, NLP only": ("models.py", "j = 1.5 * J2", "j = -1.5 * J2"),
     "no Coriolis, NLP only": ("models.py", "fict = -2 * ca.cross(w, v)", "fict = 0 * ca.cross(w, v)"),
@@ -69,12 +79,15 @@ def run(name):
             if code.count(old) != 1:
                 return name, None, f"original text occurs {code.count(old)} times in {file}: update this script"
             path.write_text(code.replace(old, new))
-        p = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=no", "-p", "no:cacheprovider",
+        p = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=line", "-rfE", "-p", "no:cacheprovider",
                             "-k", "not price and not infeasible"], cwd=tmp, capture_output=True, text=True,
-                           env=dict(os.environ, OMP_NUM_THREADS="1"))
+                           env=dict(os.environ, OMP_NUM_THREADS="1", COLUMNS="400"))
     if p.returncode not in (0, 1):                               # 2 and above: the tests did not run
         return name, None, (p.stdout + p.stderr).strip().splitlines()[-1]
-    return name, sorted(set(re.findall(r"^(?:FAILED|ERROR) \S+::(\w+)", p.stdout, re.M))), ""
+    unsolved = re.search(UNSOLVED, p.stdout)
+    failed = {t for t, why in re.findall(r"^(?:FAILED|ERROR) \S+::(\w+)\S*(.*)$", p.stdout, re.M)
+              if not re.search(UNSOLVED, why)}
+    return name, sorted(failed), "the case does not solve; " if unsolved else ""
 
 
 def main():
@@ -100,8 +113,8 @@ def main():
                 real = [t for t in failed if t != BASELINE_TEST]
                 ok = bool(real)
                 n = f"{len(real)} tests, e.g. " if len(real) > 4 else ""
-                result = f"caught by {n}{', '.join(real[:4])}" if ok else (
-                    "NOT CAUGHT, only the baseline changed" if failed else "NOT CAUGHT")
+                result = f"{problem}caught by {n}{', '.join(real[:4])}" if ok else (
+                    f"{problem}NOT CAUGHT" + (", only the baseline changed" if failed else ""))
             print(f"{name or '(unchanged code)':<34}{result}", flush=True)
             if not ok:
                 missed.append(name or "(unchanged code)")

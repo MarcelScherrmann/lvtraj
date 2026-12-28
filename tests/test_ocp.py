@@ -130,16 +130,16 @@ def test_linear_tangent_steering():
     x = climb(30)
     t = x.s * x.T
     assert x.T == pytest.approx(T, abs=1e-4)
-    assert x.b[2] / x.b[0] == pytest.approx(a - b * t, abs=2e-3)
+    assert x.b[2] / x.b[0] == pytest.approx(a - b * t, abs=1e-5)
     assert x.b[1] == pytest.approx(0, abs=1e-6)
 
 
 def test_convergence_order():
     """Hermite-Simpson is fourth order for a smooth solution."""
     T = steering_reference()[2]
-    error = [abs(climb(k).T - T) for k in (4, 8, 16)]
+    error = [abs(climb(k).T - T) for k in (8, 16, 32)]
     order = np.log2(np.array(error[:-1]) / error[1:])
-    assert order.min() > 3.5
+    assert order == pytest.approx(4, abs=0.2)
 
 
 # ---------- value of an active limit ----------
@@ -158,10 +158,10 @@ def test_value_of_active_limit():
 
 
 def test_unsolvable_problem_raises():
-    """Stopping from this height is impossible at half thrust: SolveError, not a poor solution."""
+    """At 40 % thrust the speed cannot reach zero within the 80 s allowed: SolveError, not a poor solution."""
     P = NLP()
     d = P.add(Phase("fall", flat_rhs(0.4 * F, C), uniform(10), 1e4, (5, 80), throttle=(0, 1), b_fixed=UP),
               line(25, ([0, 0, H0], [0, 0, 0]), ([0, 0, V0], [0, 0, 0]), (M0, 25e3), UP, 0.5), smooth=0)
     landing_ends(P, d, d)
-    with pytest.raises(SolveError, match="Infeasible_Problem_Detected|Maximum_Iterations"):
+    with pytest.raises(SolveError, match="Infeasible_Problem_Detected"):
         P.solve(1e-8, 100)

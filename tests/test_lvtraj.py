@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+import reference as ref
 from conftest import CASE, solve
 from lvtraj import config, models as M, report, verify
 from lvtraj.ocp import SolveError
@@ -12,6 +13,15 @@ def test_atmosphere_reference_values():
     for h, rho, p in ((0, 1.225, 101325), (11019, 0.3639, 22632), (30000, 0.01841, 1197.0), (71802, 6.4211e-5, 3.9564)):
         r, q, _ = M.us76(h)
         assert r == pytest.approx(rho, rel=3e-3) and q == pytest.approx(p, rel=3e-3)
+    for h, a in ((0, 340.29), (11019, 295.07)):
+        assert M.us76(h)[2] == pytest.approx(a, abs=0.02)
+
+
+def test_constants():
+    """Both physics versions use these, so comparing the two cannot show an error in them."""
+    assert (M.MU, M.RE, M.F, M.OMEGA, M.G0) == (ref.MU, ref.RE, ref.FLAT, ref.OMEGA, ref.G0)
+    assert M.J2 == pytest.approx(1.08263e-3, rel=1e-5)
+    assert M.SUTTON_GRAVES == ref.SUTTON_GRAVES
 
 
 def test_geodetic_round_trip():
@@ -45,14 +55,13 @@ def test_two_physics_implementations_agree(name):
         assert a1[:3] == pytest.approx(a2[:3]) and a1[6] == pytest.approx(a2[6], rel=1e-9)
 
 
-def test_constraint_price_matches_finite_difference(solutions):
-    """The reported payload value of a limit must equal the change found by re-solving."""
-    base = solutions("downrange")
-    key = "path_constraints/limit[@id='return_q']"
-    up = solve({"recovery/mode": "downrange", key: 70700}, warm=base)
-    dn = solve({"recovery/mode": "downrange", key: 69300}, warm=base)
+@pytest.mark.parametrize("limit, value", [("return_q", 70000), ("return_q_alpha", 300000)])
+def test_constraint_price_matches_finite_difference(solutions, limit, value):
+    """The reported payload value of a limit must equal the change found by re-solving. q-alpha is constrained squared."""
+    base, key = solutions("downrange"), f"path_constraints/limit[@id='{limit}']"
+    up, dn = (solve({"recovery/mode": "downrange", key: k * value}, warm=base) for k in (1.01, 0.99))
     fd = (up.payload_kg - dn.payload_kg) / 2
-    assert base.stats["payload_per_percent_kg"]["return_q"] == pytest.approx(fd, rel=0.1)
+    assert base.stats["payload_per_percent_kg"][limit] == pytest.approx(fd, rel=0.1)
 
 
 def test_iip_matches_integration():
