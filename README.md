@@ -114,4 +114,4 @@ differences are reported. Any failure stops the run with an error.
 - Reserves are fixed masses. The entry burn is mandatory in recovery modes.
 - No vehicle sizing: masses and propellant loads are inputs.
 
-To change the code, read [AGENT.md](AGENT.md).
+To change the code, read [AGENTS.md](AGENTS.md).

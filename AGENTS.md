@@ -1,4 +1,4 @@
-# AGENT.md
+# AGENTS.md
 
 Working notes for an agent changing this repository. Usage and modelling limits are in `README.md`.
 
