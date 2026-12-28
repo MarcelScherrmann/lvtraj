@@ -1,60 +1,131 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Invented generic two-stage methalox launcher. Not based on any company's data. -->
 <case name="Generic medium launcher">
-  <launch_site><latitude_deg>28.5</latitude_deg><longitude_deg>-80.6</longitude_deg><altitude_m>0</altitude_m></launch_site>
-  <orbit><perigee_km>200</perigee_km><apogee_km>200</apogee_km><inclination_deg>45</inclination_deg></orbit>
+  <launch_site>
+    <latitude_deg>28.5</latitude_deg>
+    <longitude_deg>-80.6</longitude_deg>
+    <altitude_m>0</altitude_m>
+  </launch_site>
+  <orbit>
+    <perigee_km>200</perigee_km>
+    <apogee_km>200</apogee_km>
+    <inclination_deg>45</inclination_deg>
+  </orbit>
   <stage1>
-    <dry_mass_kg>25000</dry_mass_kg><propellant_kg>380000</propellant_kg><residual_kg>2000</residual_kg>
+    <dry_mass_kg>25000</dry_mass_kg>
+    <propellant_kg>380000</propellant_kg>
+    <residual_kg>2000</residual_kg>
     <engine_count>9</engine_count>
-    <engine><thrust_vac_N>800000</thrust_vac_N><isp_vac_s>335</isp_vac_s><exit_area_m2>0.8</exit_area_m2><throttle_min>0.4</throttle_min></engine>
-    <aero_ascent><ref_area_m2>11.34</ref_area_m2><cn_alpha_per_rad>3.0</cn_alpha_per_rad>
+    <engine>
+      <thrust_vac_N>800000</thrust_vac_N>
+      <isp_vac_s>335</isp_vac_s>
+      <exit_area_m2>0.8</exit_area_m2>
+      <throttle_min>0.4</throttle_min>
+    </engine>
+    <aero_ascent>
+      <ref_area_m2>11.34</ref_area_m2>
+      <cn_alpha_per_rad>3.0</cn_alpha_per_rad>
       <mach>0 0.6 0.8 0.95 1.05 1.2 1.5 2 3 4 6 10 30</mach>
-      <ca>0.30 0.30 0.36 0.50 0.58 0.56 0.50 0.42 0.32 0.27 0.23 0.20 0.20</ca></aero_ascent>
-    <aero_descent><ref_area_m2>11.34</ref_area_m2><cn_alpha_per_rad>2.0</cn_alpha_per_rad>
+      <ca>0.30 0.30 0.36 0.50 0.58 0.56 0.50 0.42 0.32 0.27 0.23 0.20 0.20</ca>
+    </aero_ascent>
+    <aero_descent>
+      <ref_area_m2>11.34</ref_area_m2>
+      <cn_alpha_per_rad>2.0</cn_alpha_per_rad>
       <mach>0 0.5 0.8 1.0 1.2 2 3 5 10 30</mach>
-      <ca>0.85 0.87 0.95 1.25 1.40 1.35 1.25 1.20 1.20 1.20</ca></aero_descent>
+      <ca>0.85 0.87 0.95 1.25 1.40 1.35 1.25 1.20 1.20 1.20</ca>
+    </aero_descent>
   </stage1>
   <stage2>
-    <dry_mass_kg>5000</dry_mass_kg><propellant_kg>85000</propellant_kg><residual_kg>800</residual_kg>
+    <dry_mass_kg>5000</dry_mass_kg>
+    <propellant_kg>85000</propellant_kg>
+    <residual_kg>800</residual_kg>
     <fairing_mass_kg>2000</fairing_mass_kg>
-    <engine><thrust_vac_N>850000</thrust_vac_N><isp_vac_s>365</isp_vac_s><exit_area_m2>4.0</exit_area_m2><throttle_min>0.4</throttle_min></engine>
-    <aero><ref_area_m2>11.34</ref_area_m2><cn_alpha_per_rad>2.0</cn_alpha_per_rad>
-      <mach>0 2 4 10 30</mach><ca>0.4 0.4 0.3 0.25 0.25</ca></aero>
+    <engine>
+      <thrust_vac_N>850000</thrust_vac_N>
+      <isp_vac_s>365</isp_vac_s>
+      <exit_area_m2>4.0</exit_area_m2>
+      <throttle_min>0.4</throttle_min>
+    </engine>
+    <aero>
+      <ref_area_m2>11.34</ref_area_m2>
+      <cn_alpha_per_rad>2.0</cn_alpha_per_rad>
+      <mach>0 2 4 10 30</mach>
+      <ca>0.4 0.4 0.3 0.25 0.25</ca>
+    </aero>
   </stage2>
   <ascent>
     <vertical_rise_m>150</vertical_rise_m>
     <max_alpha_deg>10</max_alpha_deg>
-    <max_attitude_rate_deg_s>3</max_attitude_rate_deg_s><separation_coast_s>7</separation_coast_s>
+    <max_attitude_rate_deg_s>3</max_attitude_rate_deg_s>
+    <separation_coast_s>7</separation_coast_s>
     <fairing_heat_flux_W_m2>1135</fairing_heat_flux_W_m2>
   </ascent>
   <recovery>
     <mode>rtls</mode>
-    <pad_latitude_deg>28.5</pad_latitude_deg><pad_longitude_deg>-80.62</pad_longitude_deg><pad_altitude_m>0</pad_altitude_m>
-    <recovery_hardware_kg>3000</recovery_hardware_kg><landing_reserve_kg>2000</landing_reserve_kg>
-    <min_flip_s>12</min_flip_s><max_attitude_rate_deg_s>10</max_attitude_rate_deg_s>
+    <pad_latitude_deg>28.5</pad_latitude_deg>
+    <pad_longitude_deg>-80.62</pad_longitude_deg>
+    <pad_altitude_m>0</pad_altitude_m>
+    <recovery_hardware_kg>3000</recovery_hardware_kg>
+    <landing_reserve_kg>2000</landing_reserve_kg>
+    <min_flip_s>12</min_flip_s>
+    <max_attitude_rate_deg_s>10</max_attitude_rate_deg_s>
     <max_alpha_deg>8</max_alpha_deg>
-    <touchdown_speed_m_s>1</touchdown_speed_m_s><max_landing_tilt_deg>5</max_landing_tilt_deg>
-    <boostback><engines>3</engines><throttle_max>1.0</throttle_max><min_duration_s>5</min_duration_s><max_duration_s>120</max_duration_s><drag_factor>1.0</drag_factor></boostback>
-    <entry><engines>3</engines><throttle_max>1.0</throttle_max><min_duration_s>5</min_duration_s><max_duration_s>60</max_duration_s><drag_factor>0.3</drag_factor></entry>
-    <landing><engines>1</engines><throttle_max>0.85</throttle_max><min_duration_s>10</min_duration_s><max_duration_s>45</max_duration_s><drag_factor>0.3</drag_factor></landing>
+    <touchdown_speed_m_s>1</touchdown_speed_m_s>
+    <max_landing_tilt_deg>5</max_landing_tilt_deg>
+    <boostback>
+      <engines>3</engines>
+      <throttle_max>1.0</throttle_max>
+      <min_duration_s>5</min_duration_s>
+      <max_duration_s>120</max_duration_s>
+      <drag_factor>1.0</drag_factor>
+    </boostback>
+    <entry>
+      <engines>3</engines>
+      <throttle_max>1.0</throttle_max>
+      <min_duration_s>5</min_duration_s>
+      <max_duration_s>60</max_duration_s>
+      <drag_factor>0.3</drag_factor>
+    </entry>
+    <landing>
+      <engines>1</engines>
+      <throttle_max>0.85</throttle_max>
+      <min_duration_s>10</min_duration_s>
+      <max_duration_s>45</max_duration_s>
+      <drag_factor>0.3</drag_factor>
+    </landing>
   </recovery>
-  <!-- Every limit is an upper bound on one quantity over the listed phases. Add, remove or split them freely.
+  <!-- Every limit is an upper bound on one quantity over the listed phases. Add, remove or split
+  them freely.
        heat_flux is Sutton-Graves stagnation-point flux; axial_accel is sensed (thrust + aerodynamics). -->
   <path_constraints>
-    <ascent_nose_radius_m>1.0</ascent_nose_radius_m><return_nose_radius_m>1.9</return_nose_radius_m>
-    <limit id="ascent_q"       quantity="dynamic_pressure_Pa" phases="rise ascent">35000</limit>
-    <limit id="ascent_q_alpha" quantity="q_alpha_Pa_deg"      phases="ascent">40000</limit>
-    <limit id="ascent_accel"   quantity="axial_accel_g"       phases="rise ascent">5</limit>
-    <limit id="s2_accel"       quantity="axial_accel_g"       phases="s2_burn1 s2_burn2">5</limit>
-    <limit id="return_q"       quantity="dynamic_pressure_Pa" phases="flip boostback coast entry aero landing">70000</limit>
-    <limit id="return_q_alpha" quantity="q_alpha_Pa_deg"      phases="flip boostback coast entry aero landing">300000</limit>
-    <limit id="return_accel"   quantity="axial_accel_g"       phases="flip boostback coast entry aero landing">5</limit>
-    <limit id="return_heat"    quantity="heat_flux_W_m2"      phases="flip boostback coast entry aero landing">60000</limit>
+    <ascent_nose_radius_m>1.0</ascent_nose_radius_m>
+    <return_nose_radius_m>1.9</return_nose_radius_m>
+    <limit id="ascent_q" quantity="dynamic_pressure_Pa" phases="rise ascent">35000</limit>
+    <limit id="ascent_q_alpha" quantity="q_alpha_Pa_deg" phases="ascent">40000</limit>
+    <limit id="ascent_accel" quantity="axial_accel_g" phases="rise ascent">5</limit>
+    <limit id="s2_accel" quantity="axial_accel_g" phases="s2_burn1 s2_burn2">5</limit>
+    <limit id="return_q" quantity="dynamic_pressure_Pa"
+      phases="flip boostback coast entry aero landing">70000
+    </limit>
+    <limit id="return_q_alpha" quantity="q_alpha_Pa_deg"
+      phases="flip boostback coast entry aero landing">300000
+    </limit>
+    <limit id="return_accel" quantity="axial_accel_g"
+      phases="flip boostback coast entry aero landing">5
+    </limit>
+    <limit id="return_heat" quantity="heat_flux_W_m2"
+      phases="flip boostback coast entry aero landing">60000
+    </limit>
   </path_constraints>
   <numerics>
-    <mesh_scale>1.0</mesh_scale><ipopt_tol>1e-6</ipopt_tol><ipopt_max_iter>1500</ipopt_max_iter>
-    <mesh_tol_m>5</mesh_tol_m><max_refinements>3</max_refinements>
-    <guess_payload_kg>12000</guess_payload_kg><guess_return_propellant_kg>60000</guess_return_propellant_kg>
-    <guess_meco_fpa_deg>40</guess_meco_fpa_deg><guess_entry_burn_s>12</guess_entry_burn_s>
+    <mesh_scale>1.0</mesh_scale>
+    <ipopt_tol>1e-6</ipopt_tol>
+    <ipopt_max_iter>1500</ipopt_max_iter>
+    <mesh_tol_m>5</mesh_tol_m>
+    <max_refinements>3</max_refinements>
+    <guess_payload_kg>12000</guess_payload_kg>
+    <guess_return_propellant_kg>60000</guess_return_propellant_kg>
+    <guess_meco_fpa_deg>40</guess_meco_fpa_deg>
+    <guess_entry_burn_s>12</guess_entry_burn_s>
   </numerics>
 </case>
