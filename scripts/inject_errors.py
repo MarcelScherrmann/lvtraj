@@ -28,6 +28,9 @@ UNSOLVED = "case does not solve|SolveError|GuessError"      # in a failure messa
 
 # name: (file in lvtraj/, original text, replacement). The original text must occur exactly once.
 ERRORS = {
+    "Hermite coefficient 1/7": ("ocp.py", "h / 8 * (f0 - f1)", "h / 7 * (f0 - f1)"),
+    "Simpson midpoint weight 3.9": ("ocp.py", "(f0 + 4 * fm + f1)", "(f0 + 3.9 * fm + f1)"),
+    "limit value halved": ("ocp.py", "price.get(lid, 0.0) + float(", "price.get(lid, 0.0) + 0.5 * float("),
     "heat flux constant / 10": ("models.py", "SUTTON_GRAVES = 1.7415e-4", "SUTTON_GRAVES = 1.7415e-5"),
     "heat flux with V^2.5": ("ocp.py", '["V"] ** 3 / val', '["V"] ** 2.5 / val'),
     "heat flux wrong in report": ("report.py", "kq * np.sqrt(rho) * V ** 3", "0.1 * kq * np.sqrt(rho) * V ** 3"),

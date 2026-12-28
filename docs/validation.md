@@ -69,6 +69,17 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_open_loop_flight` | open-loop insertion and touchdown errors |
 | `test_payload_matches_baseline` | payload within 5 kg of [baseline.json](baseline.json) |
 
+**`tests/test_ocp.py`** checks the transcription (`ocp.NLP`) alone, on problems with known optimal solutions:
+
+| Test | Problem | Checks |
+|---|---|---|
+| `test_soft_landing_with_two_phases` | vertical landing: coast, then full thrust | switching time 1 ms, propellant 0.2 kg; tests links and free durations, not optimality |
+| `test_soft_landing_finds_bang_bang_throttle` | the same with free throttle in one phase | the optimiser finds off, then full, by itself |
+| `test_linear_tangent_steering` | fastest climb to height and horizontal speed | climb time 0.1 ms, steering law |
+| `test_convergence_order` | the same on 8, 16 and 32 intervals | order 4 within 0.2 |
+| `test_value_of_active_limit` | climb at an acceleration limit | reported value of the limit, rel 1e-5 |
+| `test_unsolvable_problem_raises` | landing that cannot stop in the allowed time | `SolveError` |
+
 **`tests/test_lvtraj.py`** checks parts of the package:
 
 | Test | Checks | Does not catch |
@@ -82,7 +93,7 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_bad_input_fails` | 4 invalid inputs raise `ConfigError` | |
 | `test_infeasible_limit_fails_loudly` | heat limit 500 W/m2 raises `SolveError` (slow) | |
 
-**Do the tests notice errors?** `uv run python scripts/inject_errors.py` applies 29 deliberate physics errors one at a
+**Do the tests notice errors?** `uv run python scripts/inject_errors.py` applies 32 deliberate physics errors one at a
 time to a temporary copy and reports which test catches each. Run it after changing the tests, and add an entry with
 every new constraint. When a case no longer solves, the script says so: the solution tests have then checked nothing,
 and the error counts as caught only through another test. Last full run: 2026-12-28, all caught.
