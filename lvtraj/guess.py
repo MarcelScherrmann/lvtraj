@@ -4,7 +4,6 @@ from scipy.integrate import solve_ivp
 from scipy.optimize import brentq, least_squares
 from . import models as M
 from .ocp import PhaseData
-from .verify import make_rhs
 
 
 class GuessError(RuntimeError):

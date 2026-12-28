@@ -30,6 +30,5 @@ line-length = 120
 
 [tool.ruff.lint]
 # Errors only (syntax, undefined names, unused imports/variables). No style rules and no formatter:
-# the existing code is dense on purpose. Pre-existing findings are listed in docs/backlog.md and filtered
-# by .claude/hooks/check_edit.py, not here, so new findings in the same files are still reported.
+# the existing code is dense on purpose.
 select = ["E9", "F"]
