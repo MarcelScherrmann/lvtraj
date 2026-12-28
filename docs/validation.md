@@ -42,6 +42,7 @@ that changes quickly between collocation points.
 the example case followed by `scripts/diff_results.py`. The comparison table is in the run summary; `summary.json`,
 trajectories and plots are kept for 30 days as the artifact `baseline-results`. CI does not run the mesh, guess and
 second-site checks, so the `validate-change` procedure still applies to solver and physics changes.
+On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg.
 
 ## What the tests check (`tests/test_lvtraj.py`)
 

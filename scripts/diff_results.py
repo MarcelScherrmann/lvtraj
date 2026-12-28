@@ -1,7 +1,8 @@
 """Compare lvtraj results: two result folders, or one folder against docs/baseline.json.
 
 A result folder is either the output of `lvtraj solve` (contains summary.json) or of `lvtraj compare`
-(contains one sub-folder per recovery mode). Exit code 1 when any payload differs by more than --tol-kg.
+(contains one sub-folder per recovery mode). Exit code 1 when any payload differs by more than --tol-kg,
+or when a mode is missing on one side (the output of a single `solve` is compared for its own mode only).
 
     uv run python scripts/diff_results.py results                       # vs baseline case "example"
     uv run python scripts/diff_results.py results_site2 --case second_site
@@ -63,10 +64,11 @@ def compare(A, B, tol, labels):
         a, b = A.get(mode), B.get(mode)
         print(f"\n[{mode}]{labels[0]:>41}{labels[1]:>12}{'delta':>12}")
         if a is None or b is None:
-            print(f"  only in {'second' if a is None else 'first'}")
+            print(f"  only in {'second' if a is None else 'first'}   <-- mode missing")
+            bad.append(mode)
             continue
         dp = b["payload_kg"] - a["payload_kg"]
-        flag = "   <-- above tolerance, explain" if abs(dp) > tol else ""
+        flag = "   <-- above tolerance, explain" if not abs(dp) <= tol else ""
         print(row("payload_kg", a["payload_kg"], b["payload_kg"]) + flag)
         if flag:
             bad.append(mode)
@@ -112,10 +114,12 @@ def main(argv=None):
         if a.case not in cases:
             sys.exit(f"no baseline case '{a.case}'; have {sorted(cases)}")
         A, B, labels = cases[a.case]["modes"], load_dir(a.first), ("baseline", "result")
+        if (Path(a.first) / "summary.json").exists():     # output of `solve`: one mode only, by design
+            A = {m: v for m, v in A.items() if m in B}
         print(f"baseline '{a.case}': {cases[a.case]['command']}")
     bad = compare(A, B, a.tol_kg, labels)
     if bad:
-        print(f"\npayload differs by more than {a.tol_kg:g} kg in: {', '.join(bad)}")
+        print(f"\npayload differs by more than {a.tol_kg:g} kg, or mode missing, in: {', '.join(bad)}")
         return 1
     print(f"\nall payloads within {a.tol_kg:g} kg")
     return 0
