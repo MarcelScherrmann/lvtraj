@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <!-- Units are part of every element name. Every element is mandatory: there are no defaults. -->
+  <xs:simpleType name="pos"><xs:restriction base="xs:double"><xs:minExclusive value="0"/><xs:maxInclusive value="1e12"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="nonneg"><xs:restriction base="xs:double"><xs:minInclusive value="0"/><xs:maxInclusive value="1e12"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="frac"><xs:restriction base="xs:double"><xs:minInclusive value="0"/><xs:maxInclusive value="1"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="lat"><xs:restriction base="xs:double"><xs:minInclusive value="-90"/><xs:maxInclusive value="90"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="lon"><xs:restriction base="xs:double"><xs:minInclusive value="-180"/><xs:maxInclusive value="180"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="list"><xs:list itemType="xs:double"/></xs:simpleType>
+  <xs:complexType name="engine"><xs:all>
+    <xs:element name="thrust_vac_N" type="pos"/><xs:element name="isp_vac_s" type="pos"/>
+    <xs:element name="exit_area_m2" type="nonneg"/><xs:element name="throttle_min" type="frac"/>
+  </xs:all></xs:complexType>
+  <xs:complexType name="aero"><xs:all>
+    <xs:element name="ref_area_m2" type="pos"/><xs:element name="cn_alpha_per_rad" type="nonneg"/>
+    <xs:element name="mach" type="list"/><xs:element name="ca" type="list"/>
+  </xs:all></xs:complexType>
+  <xs:complexType name="burn"><xs:all>
+    <xs:element name="engines" type="xs:positiveInteger"/><xs:element name="throttle_max" type="frac"/>
+    <xs:element name="min_duration_s" type="pos"/><xs:element name="max_duration_s" type="pos"/><xs:element name="drag_factor" type="nonneg"/>
+  </xs:all></xs:complexType>
+  <xs:simpleType name="phase"><xs:restriction base="xs:string">
+    <xs:enumeration value="rise"/><xs:enumeration value="ascent"/><xs:enumeration value="s2_coast"/>
+    <xs:enumeration value="s2_burn1"/><xs:enumeration value="s2_burn2"/><xs:enumeration value="flip"/>
+    <xs:enumeration value="boostback"/><xs:enumeration value="coast"/><xs:enumeration value="entry"/>
+    <xs:enumeration value="aero"/><xs:enumeration value="landing"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="phases"><xs:list itemType="phase"/></xs:simpleType>
+  <xs:complexType name="limit"><xs:simpleContent><xs:extension base="pos">
+    <xs:attribute name="id" type="xs:ID" use="required"/>
+    <xs:attribute name="quantity" use="required"><xs:simpleType><xs:restriction base="xs:string">
+      <xs:enumeration value="dynamic_pressure_Pa"/><xs:enumeration value="heat_flux_W_m2"/>
+      <xs:enumeration value="axial_accel_g"/><xs:enumeration value="q_alpha_Pa_deg"/>
+    </xs:restriction></xs:simpleType></xs:attribute>
+    <xs:attribute name="phases" type="phases" use="required"/>
+  </xs:extension></xs:simpleContent></xs:complexType>
+
+  <xs:element name="case"><xs:complexType><xs:all>
+    <xs:element name="launch_site"><xs:complexType><xs:all>
+      <xs:element name="latitude_deg" type="lat"/><xs:element name="longitude_deg" type="lon"/>
+      <xs:element name="altitude_m" type="xs:double"/></xs:all></xs:complexType></xs:element>
+    <xs:element name="orbit"><xs:complexType><xs:all>
+      <xs:element name="perigee_km" type="pos"/><xs:element name="apogee_km" type="pos"/>
+      <xs:element name="inclination_deg" type="nonneg"/></xs:all></xs:complexType></xs:element>
+    <xs:element name="stage1"><xs:complexType><xs:all>
+      <xs:element name="dry_mass_kg" type="pos"/><xs:element name="propellant_kg" type="pos"/>
+      <xs:element name="residual_kg" type="nonneg"/><xs:element name="engine_count" type="xs:positiveInteger"/>
+      <xs:element name="engine" type="engine"/><xs:element name="aero_ascent" type="aero"/>
+      <xs:element name="aero_descent" type="aero"/></xs:all></xs:complexType></xs:element>
+    <xs:element name="stage2"><xs:complexType><xs:all>
+      <xs:element name="dry_mass_kg" type="pos"/><xs:element name="propellant_kg" type="pos"/>
+      <xs:element name="residual_kg" type="nonneg"/><xs:element name="fairing_mass_kg" type="nonneg"/>
+      <xs:element name="engine" type="engine"/><xs:element name="aero" type="aero"/></xs:all></xs:complexType></xs:element>
+    <xs:element name="ascent"><xs:complexType><xs:all>
+      <xs:element name="vertical_rise_m" type="pos"/>
+      <xs:element name="max_alpha_deg" type="pos"/>
+      <xs:element name="max_attitude_rate_deg_s" type="pos"/>
+      <xs:element name="separation_coast_s" type="pos"/><xs:element name="fairing_heat_flux_W_m2" type="pos"/>
+    </xs:all></xs:complexType></xs:element>
+    <xs:element name="recovery"><xs:complexType><xs:all>
+      <xs:element name="mode"><xs:simpleType><xs:restriction base="xs:string">
+        <xs:enumeration value="expendable"/><xs:enumeration value="downrange"/><xs:enumeration value="rtls"/>
+      </xs:restriction></xs:simpleType></xs:element>
+      <!-- pad is used by rtls only; in downrange mode the solver places the site at sea level -->
+      <xs:element name="pad_latitude_deg" type="lat"/><xs:element name="pad_longitude_deg" type="lon"/>
+      <xs:element name="pad_altitude_m" type="xs:double"/>
+      <xs:element name="recovery_hardware_kg" type="nonneg"/><xs:element name="landing_reserve_kg" type="nonneg"/>
+      <xs:element name="min_flip_s" type="pos"/><xs:element name="max_attitude_rate_deg_s" type="pos"/>
+      <xs:element name="max_alpha_deg" type="pos"/>
+      <xs:element name="touchdown_speed_m_s" type="pos"/><xs:element name="max_landing_tilt_deg" type="pos"/>
+      <xs:element name="boostback" type="burn"/><xs:element name="entry" type="burn"/><xs:element name="landing" type="burn"/>
+    </xs:all></xs:complexType></xs:element>
+    <!-- Upper limits per phase. A phase without a limit for a quantity is unconstrained in it and reported as such. -->
+    <xs:element name="path_constraints"><xs:complexType><xs:sequence>
+      <xs:element name="ascent_nose_radius_m" type="pos"/><xs:element name="return_nose_radius_m" type="pos"/>
+      <xs:element name="limit" type="limit" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence></xs:complexType></xs:element>
+    <xs:element name="numerics"><xs:complexType><xs:all>
+      <xs:element name="mesh_scale" type="pos"/><xs:element name="ipopt_tol" type="pos"/>
+      <xs:element name="ipopt_max_iter" type="xs:positiveInteger"/>
+      <xs:element name="mesh_tol_m" type="pos"/><xs:element name="max_refinements" type="xs:nonNegativeInteger"/>
+      <xs:element name="guess_payload_kg" type="pos"/><xs:element name="guess_return_propellant_kg" type="nonneg"/>
+      <xs:element name="guess_meco_fpa_deg" type="pos"/><xs:element name="guess_entry_burn_s" type="pos"/>
+    </xs:all></xs:complexType></xs:element>
+  </xs:all><xs:attribute name="name" type="xs:string" use="required"/></xs:complexType></xs:element>
+</xs:schema>
