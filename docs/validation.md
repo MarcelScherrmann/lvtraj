@@ -63,7 +63,7 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_reported_peaks` | peak and phase of every limit in `report.summary`, rel 1e-3 |
 | `test_reported_acceleration` | sensed axial acceleration at every column, 1e-3 g |
 | `test_reported_landing_site` | rtls landing site in `report.summary` |
-| `test_fairing_heat_flux` | free-molecular flux after jettison; 5 % margin until #9 is fixed |
+| `test_fairing_heat_flux` | free-molecular flux after jettison, 1.005 x limit, and its value in `report.summary` |
 | `test_touchdown` | site or zero height, velocity, tilt |
 | `test_phase_durations` | separation coast, minimum flip, burn durations |
 | `test_open_loop_flight` | open-loop insertion and touchdown errors |
@@ -85,7 +85,8 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 
 | Test | Checks | Does not catch |
 |---|---|---|
-| `test_atmosphere_reference_values` | `us76` at 4 altitudes, rel 3e-3; sound speed at 2 | errors in the table above 86 km |
+| `test_atmosphere_reference_values` | `us76` at 4 altitudes, rel 3e-3; sound speed at 2 | |
+| `test_atmosphere_between_knots` | both versions against 39 rows of NASA TM-X-74335 that are not knots, rel 5e-3 and 3e-3; against each other from 0 to 478 km, rel 5e-3 | altitudes above 478 km |
 | `test_constants` | Earth constants, `G0`, `J2`, Sutton-Graves | whether the reference value itself suits the case |
 | `test_geodetic_round_trip` | ECEF/geodetic conversion, 1e-3 | |
 | `test_two_physics_implementations_agree` | `models.rhs` vs `verify.make_rhs`, 7 phases x 40 random states below 86 km: gravity and frame terms 1e-8 m/s2, sensed acceleration rel 5e-3 | errors in shared code (see below) |
@@ -94,7 +95,7 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_bad_input_fails` | 4 invalid inputs raise `ConfigError` | |
 | `test_infeasible_limit_fails_loudly` | heat limit 500 W/m2 raises `SolveError` (slow) | |
 
-**Do the tests notice errors?** `uv run python scripts/inject_errors.py` applies 35 deliberate physics errors one at a
+**Do the tests notice errors?** `uv run python scripts/inject_errors.py` applies deliberate physics errors one at a
 time to a temporary copy and reports which test catches each. Run it after changing the tests, and add an entry with
 every new constraint. When a case no longer solves, the script says so: the solution tests have then checked nothing,
 and the error counts as caught only through another test. Last full run: 2026-12-28, all caught.
@@ -132,6 +133,6 @@ temporary XML (pytest `tmp_path`). Do not add case files to `configs/` without t
 - Heat flux is a cold-wall stagnation-point estimate; no base, plume or integrated heat load.
 - Limits between collocation points (only nodes and midpoints are constrained).
 - Global optimality: only two guess variations are checked, no multi-start.
-- NLP atmosphere above 100 km differs up to 5 % from `us76` (see [formulation](formulation.md#atmosphere-modelsus76-modelsln_rho-modelsln_p-modelssound)).
+- Atmosphere above 478 km: NLP and `us76` differ by up to 14 % (see [formulation](formulation.md#atmosphere-modelsus76-modelsln_rho-modelsln_p-modelssound)).
 - Southbound launches (`Guess.ascent` always guesses northbound).
 - `sweep` with integer inputs fails (see [backlog](backlog.md)).

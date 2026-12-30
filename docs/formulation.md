@@ -39,12 +39,13 @@ m' = -n th T_vac / (Isp_vac G0)
 
 ## Atmosphere (`models.us76`, `models.ln_rho`, `models.ln_p`, `models.sound`)
 
-- `us76`: exact US76 below 86 km (geopotential layers); above, log-linear interpolation of a density table up to
-  1000 km, pressure scaled with density, speed of sound held at its 86 km value. Altitude clamped to -2...1000 km.
+- `us76`: exact US76 below 86 km (geopotential layers); above, log-linear interpolation of the published density table
+  (NASA TM-X-74335, Table I) up to 1000 km, pressure scaled with density, speed of sound held at its 86 km value. Altitude clamped to -2...1000 km.
 - NLP uses smooth fits of `us76` on knots every 1 km up to 86 km, then the table knots: cubic splines of `ln rho`,
   `ln p`, PCHIP of sound speed (`SXSpline`, argument clamped).
-- Difference NLP vs `us76` (checked for this document): density at most 0.24 % below 86 km, up to 5 % between table
-  knots above 100 km (cubic versus linear interpolation in `ln rho`).
+- Difference NLP vs `us76` (checked for this document): density within 0.5 % from 0 to 478 km. Above 478 km the table
+  has four rows only and the difference reaches 14 %; density is below 1e-12 kg/m3 there.
+- Against table rows that are not knots: NLP within 0.3 %, `us76` within 0.5 % (`test_atmosphere_between_knots`).
 
 ## Path quantities (built in `ocp.NLP.add` from `models.rhs` outputs)
 
