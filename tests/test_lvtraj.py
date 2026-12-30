@@ -1,3 +1,4 @@
+import casadi as ca
 import numpy as np
 import pytest
 import reference as ref
@@ -15,6 +16,32 @@ def test_atmosphere_reference_values():
         assert r == pytest.approx(rho, rel=3e-3) and q == pytest.approx(p, rel=3e-3)
     for h, a in ((0, 340.29), (11019, 295.07)):
         assert M.us76(h)[2] == pytest.approx(a, abs=0.02)
+
+
+# NASA TM-X-74335, Table I, pages 68-71: rows that are not used as knots in models.py
+US76_BETWEEN_KNOTS = {
+    87: 5.824e-6, 91: 2.860e-6, 95: 1.393e-6, 99: 6.725e-7, 101: 4.695e-7, 105: 2.325e-7, 109: 1.161e-7, 111: 8.111e-8,
+    113: 5.811e-8, 115: 4.289e-8, 117: 3.246e-8, 119: 2.509e-8, 121: 1.977e-8, 125: 1.291e-8, 129: 8.889e-9,
+    133: 6.374e-9, 137: 4.719e-9, 142: 3.358e-9, 153: 1.761e-9, 158: 1.361e-9, 163: 1.069e-9, 173: 6.883e-10,
+    185: 4.295e-10, 195: 3.006e-10, 205: 2.160e-10, 215: 1.585e-10, 225: 1.184e-10, 245: 6.898e-11, 270: 3.738e-11,
+    290: 2.378e-11, 310: 1.552e-11, 330: 1.035e-11, 350: 7.014e-12, 370: 4.820e-12, 390: 3.350e-12, 410: 2.350e-12,
+    430: 1.662e-12, 450: 1.184e-12, 470: 8.492e-13}
+
+
+def nlp_density(h_km):
+    x = ca.SX.sym("h", len(h_km))
+    f = ca.Function("f", [x], [ca.vertcat(*[ca.exp(M.ln_rho(x[i])) for i in range(len(h_km))])])
+    return np.array(f(h_km)).ravel()
+
+
+def test_atmosphere_between_knots():
+    """Both versions against the published table where neither has a knot, and against each other."""
+    h, rho = np.array(list(US76_BETWEEN_KNOTS)), np.array(list(US76_BETWEEN_KNOTS.values()))
+    assert not set(h) & set(M._HI)
+    assert np.array([M.us76(x * 1e3)[0] for x in h]) == pytest.approx(rho, rel=5e-3)
+    assert nlp_density(h) == pytest.approx(rho, rel=3e-3)
+    fine = np.arange(0, 478, 0.25)
+    assert nlp_density(fine) == pytest.approx(np.array([M.us76(x * 1e3)[0] for x in fine]), rel=5e-3)
 
 
 def test_constants():

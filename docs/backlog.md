@@ -14,8 +14,6 @@ with the owner and to be worked on; the issue holds the plan.
       (confirmed: `'9.0' is not a valid value`).
 - [ ] **Shared code between `models` and `verify`** (constants, `Frame`, `us76`, altitude formula, aero tables) is
       not cross-checked.
-- [ ] **NLP atmosphere above 100 km** differs from `us76` by up to 5 % (cubic versus linear interpolation in
-      `ln rho` between table knots).
 - [ ] **`axial_accel_g` limit is two-sided** (#3) in `NLP.add` (-L <= a <= L), but the comments in `vehicle.xsd` and the
       example XML call every limit an upper bound. Intent unverified; document or change with the owner.
 - [ ] **Limits naming an absent phase are skipped silently** (`Mission.phase`, `report.summary`), e.g. a limit on

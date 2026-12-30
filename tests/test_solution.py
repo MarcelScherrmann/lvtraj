@@ -152,9 +152,13 @@ def test_reported_landing_site(rtls):
 
 
 def test_fairing_heat_flux(sol):
-    margin = 1.05        # atmosphere mismatch above 86 km; set to 1.005 when #9 is fixed
     rho, _, _, speed = ref.flow(sol.cfg, sol.phases["s2_burn2"])
-    assert (0.5 * rho * speed ** 3).max() <= margin * sol.cfg.ascent.fairing_heat_flux_W_m2
+    flux, limit = 0.5 * rho * speed ** 3, sol.cfg.ascent.fairing_heat_flux_W_m2
+    assert flux.max() <= 1.005 * limit
+    reported = report.summary(sol, report.histories(sol))["fairing"]
+    assert reported["limit_W_m2"] == limit
+    assert reported["flux_at_jettison_W_m2"] == pytest.approx(flux[0], rel=1e-3)
+    assert reported["peak_flux_after_W_m2"] == pytest.approx(flux.max(), rel=1e-3)
 
 
 @pytest.mark.parametrize("mode", ["downrange", "rtls"])
