@@ -29,7 +29,7 @@ for _i in range(7):
     _TB.append(_t)
 # Geometric altitude [km] and density [kg/m3] above 86 km: U.S. Standard Atmosphere 1976, NASA TM-X-74335, Table I,
 # pages 68-71. Spacing is chosen so that the spline (NLP) and the log-linear interpolation (us76) agree within 0.5 %
-# up to 480 km. The four rows from 500 km are far apart; the two differ by several per cent between them.
+# up to 478 km. The four rows from 500 km are far apart; the two differ by up to 14 % between them.
 _HI, _RHI = np.array([
     (88, 4.875e-6), (90, 3.416e-6), (92, 2.393e-6), (94, 1.670e-6), (96, 1.162e-6), (98, 8.071e-7),
     (100, 5.604e-7), (102, 3.935e-7), (104, 2.769e-7), (106, 1.954e-7), (108, 1.381e-7), (110, 9.708e-8),
