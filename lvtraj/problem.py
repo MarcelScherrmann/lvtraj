@@ -183,7 +183,8 @@ class Mission:
         pay = float(P.val(self._pay).item()) if self._pay is not None else None
         # multiplier -> payload gain in kg for relaxing the limit by 1 % (q-alpha is constrained squared)
         sq = {x.id: 2 if x.quantity == "q_alpha_Pa_deg" else 1 for x in self.c.path_constraints.limits}
-        st["payload_per_percent_kg"] = {i: v * sq[i] * self.scale_payload / 100 for i, v in P.price.items()}
+        if pay is not None:
+            st["payload_per_percent_kg"] = {i: v * sq[i] * self.scale_payload / 100 for i, v in P.price.items()}
         st["seconds"] = round(time.time() - t, 1)
         self.log(f"  {label:<22} {st['iterations']:4d} iterations  {st['seconds']:6.1f} s"
                  + (f"  payload {pay:8.1f} kg" if pay is not None else ""))
