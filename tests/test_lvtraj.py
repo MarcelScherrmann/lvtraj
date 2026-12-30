@@ -61,7 +61,7 @@ def test_constraint_price_matches_finite_difference(solutions, limit, value):
     base, key = solutions("downrange"), f"path_constraints/limit[@id='{limit}']"
     up, dn = (solve({"recovery/mode": "downrange", key: k * value}, warm=base) for k in (1.01, 0.99))
     fd = (up.payload_kg - dn.payload_kg) / 2
-    assert base.stats["payload_per_percent_kg"][limit] == pytest.approx(fd, rel=0.1)
+    assert base.stats["payload_per_percent_kg"][limit] == pytest.approx(fd, rel=0.04)
 
 
 def test_iip_matches_integration():

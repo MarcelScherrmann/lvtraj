@@ -69,8 +69,9 @@ class NLP:
         self.lbw.append(full(lb)), self.ubw.append(full(ub)), self.w0.append(full(x0))
         return x
 
-    def con(self, name, expr, lb=0.0, ub=0.0):
-        e = ca.vec(expr)
+    def con(self, name, expr, lb=0.0, ub=0.0, scale=1.0):
+        """lb <= expr / scale <= ub"""
+        e = ca.vec(expr) / scale
         n = e.numel()
         self.g.append(e), self.gname.append((name, n))
         self.lbg.append(np.full(n, lb) if np.isscalar(lb) else np.ravel(lb))

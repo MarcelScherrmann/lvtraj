@@ -16,6 +16,8 @@ Format: one section per version, newest first. Payload changes to the baseline a
   (`tests/test_solution.py`, `tests/reference.py`), and payload against the baseline. The comparison of the two physics
   implementations is tightened from 2 % to 0.5 %. `scripts/inject_errors.py` shows which test catches which error (#5).
 - The collocation is tested alone on problems with known optimal solutions (`tests/test_ocp.py`, #7).
+- NLP mass scales come from the vehicle instead of fixed values, so the result no longer depends on vehicle size (#8).
+  Example payload changes by at most 0.2 kg.
 - No change to equations or the example case; payload unchanged.
 
 ## 0.1.0

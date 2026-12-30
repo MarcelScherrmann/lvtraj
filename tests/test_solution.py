@@ -1,10 +1,15 @@
 """Checks every boundary condition and limit of the solved example case, in all recovery modes, against reference.py."""
+import dataclasses
 import json
+import re
+import casadi as ca
 import numpy as np
 import pytest
 import reference as ref
-from conftest import ROOT, solve
-from lvtraj import report
+from conftest import CASE, ROOT, solve
+from lxml import etree
+from lvtraj import config, report
+from lvtraj.problem import Mission
 
 
 def stack2(sol):
@@ -193,3 +198,26 @@ def test_payload_matches_baseline(sol):
     """An intended change needs a new baseline, which needs the owner's approval (docs/validation.md)."""
     baseline = json.loads((ROOT / "docs/baseline.json").read_text())["cases"]["example"]["modes"]
     assert sol.payload_kg == pytest.approx(baseline[sol.cfg.recovery.mode]["payload_kg"], abs=5)
+
+
+def scaled_problem(sol, cfg, k):
+    """Start point, constraint values with bounds, and objective of the joint NLP at the solution, masses times k."""
+    guess = {n: dataclasses.replace(d, m=d.m * k) for n, d in sol.phases.items()}
+    mission = Mission(cfg, log=lambda *a: None)
+    mission.mesh = {n: np.diff(d.s[::2]) for n, d in guess.items()}
+    nlp = mission.build(guess, list(guess), sol.payload_kg * k)
+    x, x0 = ca.vertcat(*nlp.w), np.concatenate(nlp.w0)
+    g, f = ca.Function("nlp", [x], [ca.vertcat(*nlp.g), nlp.obj])(x0)
+    return [x0, np.array(g).ravel(), np.concatenate(nlp.lbg), np.concatenate(nlp.ubg), float(f)]
+
+
+def test_scaling_follows_the_vehicle(sol):
+    """With every mass, thrust and area 100 times smaller, all accelerations stay the same. The scaled problem must then
+    be numerically identical, so the solver behaves the same for any vehicle size. A fixed scale breaks this."""
+    k, overrides = 0.01, {"recovery/mode": sol.cfg.recovery.mode}
+    for el in etree.parse(str(CASE)).getroot().iter():
+        if isinstance(el.tag, str) and re.search(r"(_kg|_N|_area_m2)$", el.tag):
+            overrides["/".join(x.tag for x in reversed([el, *el.iterancestors()][:-1]))] = float(el.text) * k
+    assert len(overrides) == 19                          # mode + 18; a new mass, thrust or area must be covered too
+    for a, b in zip(scaled_problem(sol, sol.cfg, 1), scaled_problem(sol, config.load(CASE, overrides), k)):
+        assert a == pytest.approx(b, rel=1e-9, abs=1e-9)

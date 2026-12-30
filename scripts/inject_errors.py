@@ -28,6 +28,10 @@ UNSOLVED = "case does not solve|SolveError|GuessError"      # in a failure messa
 
 # name: (file in lvtraj/, original text, replacement). The original text must occur exactly once.
 ERRORS = {
+    "fixed stage 2 mass scale": ("problem.py", "self.scale_s2 = self.s2_wet", "self.scale_s2 = 1e4"),
+    "fixed payload scale": ("problem.py", "self.scale_payload = 0.1 * self.s2_wet", "self.scale_payload = 1e4"),
+    "one constraint not scaled": ("problem.py", "mass(a, -1) - mass(b, 0), scale=self.scale_s1)",
+                                  "mass(a, -1) - mass(b, 0) + 1e-3, scale=1e4)"),
     "Hermite coefficient 1/7": ("ocp.py", "h / 8 * (f0 - f1)", "h / 7 * (f0 - f1)"),
     "Simpson midpoint weight 3.9": ("ocp.py", "(f0 + 4 * fm + f1)", "(f0 + 3.9 * fm + f1)"),
     "limit value halved": ("ocp.py", "price.get(lid, 0.0) + float(", "price.get(lid, 0.0) + 0.5 * float("),

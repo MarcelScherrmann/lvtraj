@@ -22,8 +22,8 @@ blind spots), and `AGENTS.md` rules. The code is in `lvtraj/`.
    measured from `+b` or `-b`; altitude positive up; mass decreasing.
 4. **Units**: SI inside `models`, `ocp`, `PhaseData`; degrees only at XML input and report output; g only in
    `axial_accel_g`; kPa vs Pa; q-alpha in Pa deg.
-5. **Scaling**: `SCALE_R`, `SCALE_V`, `SCALE_T`, `mass_scale`; scaled `at(...)` vs kg `mass(...)` in
-   `Mission.build`; the 1e5 and 1e3 literals repeat the scales; constraints of order 1.
+5. **Scaling**: `SCALE_R`, `SCALE_V`, `SCALE_T`, `mass_scale`; `Mission.build` in SI units with `scale=` in
+   `NLP.con`; mass scales taken from the vehicle; constraints of order 1.
 6. **Smoothness**: no `abs`, `if`, `max` or unguarded `sqrt` on decision variables; a squared constraint has its
    payload-value factor in `Mission._run`.
 7. **Coverage**: which phases does a new constraint apply to? Is a phase left unconstrained where it should not be?
