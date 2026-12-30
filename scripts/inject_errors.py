@@ -42,6 +42,7 @@ ERRORS = {
                                     "np.cos(np.radians(60.0))"),
     "perigee speed 2 % low": ("problem.py", "vp = np.sqrt(M.MU", "vp = 0.98 * np.sqrt(M.MU"),
     "attitude rate not limited": ("ocp.py", "if p.rate_max:", "if False:"),
+    "attitude rate limits the chord": ("ocp.py", "(2 * ca.sin(turn / 2)) ** 2", "turn ** 2"),
     "angle of attack not limited": ("ocp.py", "if p.alpha_max_deg is not None:", "if False:"),
     "stage 2 residual ignored": ("problem.py", "c.stage2.dry_mass_kg + c.stage2.residual_kg + pay",
                                  "c.stage2.dry_mass_kg + pay"),

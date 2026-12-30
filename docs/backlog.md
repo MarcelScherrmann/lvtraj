@@ -26,7 +26,6 @@ with the owner and to be worked on; the issue holds the plan.
 - [ ] **Local optima, no automatic multi-start.**
 - [ ] **`Phase.branch` is set but never read.**
 - [ ] `test_iip_matches_integration` builds `make_rhs` twice and mutates the loaded aero table (harmless).
-- [ ] **Attitude rate limit bounds the chord, not the angle** (#21): 10.18 deg/s against a limit of 10 in rtls `coast`.
 
 ## Agreed features
 

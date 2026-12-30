@@ -57,7 +57,7 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_propellant_flow_and_throttle` | mass used against integrated throttle, 1 kg; throttle limits |
 | `test_branches_are_continuous` | position, velocity, axis and mass across every link |
 | `test_altitude_floor` | no column below ground |
-| `test_attitude_rate` | angle between neighbouring columns; 2 % margin until #21 is fixed |
+| `test_attitude_rate` | angle between neighbouring columns, 1.001 x limit |
 | `test_angle_of_attack` | `ascent`, `entry`, `aero`, 0.05 deg |
 | `test_path_limits` | every limit in every phase it names, 1.005 x limit |
 | `test_reported_peaks` | peak and phase of every limit in `report.summary`, rel 1e-3 |
@@ -79,6 +79,8 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_linear_tangent_steering` | fastest climb to height and horizontal speed | climb time 0.1 ms, steering law |
 | `test_convergence_order` | the same on 8, 16 and 32 intervals | order 4 within 0.2 |
 | `test_value_of_active_limit` | climb at an acceleration limit | reported value of the limit, rel 1e-5 |
+| `test_attitude_rate_limits_the_angle` | turn by 120 deg at 10 deg/s, on 1, 2 and 8 intervals | 12 s within 0.1 ms on every mesh |
+| `test_mesh_too_coarse_for_attitude_rate_raises` | step that allows more than half a turn | `SolveError` |
 | `test_unsolvable_problem_raises` | landing that cannot stop in the allowed time | `SolveError` |
 
 **`tests/test_lvtraj.py`** checks parts of the package:
