@@ -81,7 +81,7 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_convergence_order` | the same on 8, 16 and 32 intervals | order 4 within 0.2 |
 | `test_value_of_active_limit` | climb at an acceleration limit | reported value of the limit, rel 1e-5 |
 | `test_attitude_rate_limits_the_angle` | turn by 120 deg at 10 deg/s, on 1, 2 and 8 intervals | 12 s within 0.1 ms on every mesh |
-| `test_mesh_too_coarse_for_attitude_rate_raises` | step that allows more than half a turn | `SolveError` |
+| `test_attitude_rate_with_very_large_steps` | step that allows more than half a turn | still solves |
 | `test_unsolvable_problem_raises` | landing that cannot stop in the allowed time | `SolveError` |
 
 **`tests/test_lvtraj.py`** checks parts of the package:
@@ -101,7 +101,7 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 **Do the tests notice errors?** `uv run python scripts/inject_errors.py` applies deliberate physics errors one at a
 time to a temporary copy and reports which test catches each. Run it after changing the tests, and add an entry with
 every new constraint. When a case no longer solves, the script says so: the solution tests have then checked nothing,
-and the error counts as caught only through another test. Last full run: 2026-12-28, all caught.
+and the error counts as caught only through another test. Last full run: 2026-12-30, all caught.
 
 The full suite takes about 2 minutes on the 8-core WSL machine used on 2026-12-28. `-k "not price and not infeasible"`
 skips the two slow tests. The filter matches test names: when adding a slow test, extend the expression in

@@ -94,7 +94,7 @@ is skipped without a message. All limits are pointwise; there is no integrated q
 | `:unit axis` | `abs(b)^2 = 1` on columns 1..2K | phases with free `b` ([decision](decisions/0003-unit-axis-skips-first-column.md)) |
 | `:altitude` | `h >= h_min` on interior columns | phases with free `b`; `h_min` 0, or `pad_altitude_m` on rtls return phases |
 | `:alpha` | `(+-1) (v.b)/V >= cos(alpha_max)`; `-` for engines-first (`Phase.aft`) | `ascent` (`ascent/max_alpha_deg`), `entry`, `aero` (`recovery/max_alpha_deg`) |
-| `:rate` | `abs(b_{i+1} - b_i)^2 <= (2 sin(omega_max dt / 2))^2`, `dt` = half-interval duration; exact up to `omega_max dt` = 180 deg, `SolveError` beyond | phases with free `b` and `rate_max` |
+| `:rate` | `a^2 <= (omega_max dt)^2`, `a = 2 atan2(abs(b_{i+1} - b_i), abs(b_{i+1} + b_i))` = angle between neighbouring axes, `dt` = half-interval duration; exact for any step | phases with free `b` and `rate_max` |
 | `:limit:<id>` | see path quantities | phases named in the limit |
 
 No alpha limit in `rise` (axis fixed vertical), S2 phases, `flip`, `boostback`, `coast`, `landing`.
