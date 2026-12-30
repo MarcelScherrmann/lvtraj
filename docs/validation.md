@@ -94,6 +94,7 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_constraint_price_matches_finite_difference` | reported payload value of `return_q` and `return_q_alpha` vs +-1 % re-solves, rel 0.04 (slow) | other limits' values |
 | `test_iip_matches_integration` | `report.iip` vs drag-free integration, < 1.5 km | |
 | `test_bad_input_fails` | 4 invalid inputs raise `ConfigError` | |
+| `test_injected_errors_still_match_the_code` | every entry of `scripts/inject_errors.py` matches the code once | |
 | `test_infeasible_limit_fails_loudly` | heat limit 500 W/m2 raises `SolveError` (slow) | |
 
 **Do the tests notice errors?** `uv run python scripts/inject_errors.py` applies deliberate physics errors one at a

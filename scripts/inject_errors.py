@@ -50,7 +50,7 @@ ERRORS = {
     "fairing heat flux not limited": ("problem.py", "c.ascent.fairing_heat_flux_W_m2,\n                  -np.inf, 1)",
                                       "c.ascent.fairing_heat_flux_W_m2,\n                  -np.inf, np.inf)"),
     "apogee ignored": ("problem.py", "vp = np.sqrt(M.MU * (2 / rp - 2 / (rp + ra)))", "vp = np.sqrt(M.MU / rp)"),
-    "5 kg gained at return links": ("problem.py", "(mass(a, -1) - mass(b, 0)) / 1e4", "(mass(a, -1) - mass(b, 0) + 5) / 1e4"),
+    "5 kg gained at return links": ("problem.py", "mass(a, -1) - mass(b, 0), scale", "mass(a, -1) - mass(b, 0) + 5, scale"),
     "descent aero table in ascent": ("problem.py", "s1.engine_count, s1.aero_ascent", "s1.engine_count, s1.aero_descent"),
     "longitude sign in report": ("report.py", "t + s * d.T, la, lo, h,", "t + s * d.T, la, -lo, h,"),
     "report shows the smallest peak": ("report.py", "n = max(peak, key=peak.get)", "n = min(peak, key=peak.get)"),
@@ -67,7 +67,7 @@ ERRORS = {
     "sensed acceleration without drag": ("models.py", "thrust / m + ca.dot(Fa, b) / m, h]", "thrust / m, h]"),
     "landing tilt not limited": ("problem.py", "np.cos(np.radians(c.recovery.max_landing_tilt_deg))", "-1.0"),
     "touchdown speed x 5": ("problem.py", "+ c.recovery.touchdown_speed_m_s * u", "+ 5 * c.recovery.touchdown_speed_m_s * u"),
-    "landing 1 km off the pad": ("problem.py", "(rf * 1e5 - self.pad) / 1e3)", "(rf * 1e5 - self.pad) / 1e3 - 0.5)"),
+    "landing 1 km off the pad": ("problem.py", "rf - self.pad, scale", "rf - self.pad - 500, scale"),
 }
 
 
@@ -85,7 +85,7 @@ def run(name):
                 return name, None, f"original text occurs {code.count(old)} times in {file}: update this script"
             path.write_text(code.replace(old, new))
         p = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=line", "-rfE", "-p", "no:cacheprovider",
-                            "-k", "not price and not infeasible"], cwd=tmp, capture_output=True, text=True,
+                            "-k", "not price and not infeasible and not injected"], cwd=tmp, capture_output=True, text=True,
                            env=dict(os.environ, OMP_NUM_THREADS="1", COLUMNS="400"))
     if p.returncode not in (0, 1):                               # 2 and above: the tests did not run
         return name, None, (p.stdout + p.stderr).strip().splitlines()[-1]

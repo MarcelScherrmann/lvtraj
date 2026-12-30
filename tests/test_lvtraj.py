@@ -1,8 +1,9 @@
+import importlib.util
 import casadi as ca
 import numpy as np
 import pytest
 import reference as ref
-from conftest import CASE, solve
+from conftest import CASE, ROOT, solve
 from lvtraj import config, models as M, report, verify
 from lvtraj.ocp import SolveError
 from lvtraj.problem import Mission
@@ -117,3 +118,12 @@ def test_infeasible_limit_fails_loudly(rtls):
     ov = {"path_constraints/limit[@id='return_heat']": 500, "numerics/ipopt_max_iter": 150}
     with pytest.raises(SolveError):
         solve(ov, warm=rtls)
+
+
+def test_injected_errors_still_match_the_code():
+    """scripts/inject_errors.py replaces code by exact text. A rewrite must update it, or an error is silently lost."""
+    spec = importlib.util.spec_from_file_location("inject_errors", ROOT / "scripts/inject_errors.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    for name, (file, old, new) in script.ERRORS.items():
+        assert (ROOT / "lvtraj" / file).read_text().count(old) == 1 and old != new, name
