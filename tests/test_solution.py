@@ -204,24 +204,47 @@ def test_payload_matches_baseline(sol):
     assert sol.payload_kg == pytest.approx(baseline[sol.cfg.recovery.mode]["payload_kg"], abs=5)
 
 
-def scaled_problem(sol, cfg, k):
-    """Start point, constraint values with bounds, and objective of the joint NLP at the solution, masses times k."""
+def similar_vehicle(k):
+    """Overrides that multiply every mass, thrust and area of the example by k. All accelerations stay the same."""
+    out = {}
+    for el in etree.parse(str(CASE)).getroot().iter():
+        if isinstance(el.tag, str) and re.search(r"(_kg|_N|_area_m2)$", el.tag):
+            out["/".join(x.tag for x in reversed([el, *el.iterancestors()][:-1]))] = float(el.text) * k
+    assert len(out) == 18                                # a new mass, thrust or area must be covered too
+    return out
+
+
+def scaled_problems(sol, cfg, k):
+    """All numbers of the ascent, return and joint NLP near the solution, with masses times k.
+
+    The point is moved away from the solution: there, equality constraints are zero whatever their scale is."""
     guess = {n: dataclasses.replace(d, m=d.m * k) for n, d in sol.phases.items()}
-    mission = Mission(cfg, log=lambda *a: None)
-    mission.mesh = {n: np.diff(d.s[::2]) for n, d in guess.items()}
-    nlp = mission.build(guess, list(guess), sol.payload_kg * k)
-    x, x0 = ca.vertcat(*nlp.w), np.concatenate(nlp.w0)
-    g, f = ca.Function("nlp", [x], [ca.vertcat(*nlp.g), nlp.obj])(x0)
-    return [x0, np.array(g).ravel(), np.concatenate(nlp.lbg), np.concatenate(nlp.ubg), float(f)]
+    ascent = [n for n in guess if n not in ref.RETURN]
+    back = [n for n in guess if n in ref.RETURN]
+    a = guess["ascent"]
+    builds = [(ascent, dict(fixed_meco=5e4 * k)), (list(guess), {})]
+    if back:
+        builds.append((back, dict(fixed_sep=(np.r_[a.r[:, -1], a.v[:, -1]], a.b[:, -1]))))
+    for names, kw in builds:
+        mission = Mission(cfg, log=lambda *a: None)
+        mission.mesh = {n: np.diff(d.s[::2]) for n, d in guess.items()}
+        nlp = mission.build(guess, names, sol.payload_kg * k, **kw)
+        x, x0 = ca.vertcat(*nlp.w), np.concatenate(nlp.w0)
+        x0 = x0 * (1 + 0.01 * np.sin(np.arange(len(x0))))
+        g, f = ca.Function("nlp", [x], [ca.vertcat(*nlp.g), nlp.obj])(x0)
+        yield from (x0, np.array(g).ravel(), *map(np.concatenate, (nlp.lbg, nlp.ubg, nlp.lbw, nlp.ubw)), float(f))
 
 
 def test_scaling_follows_the_vehicle(sol):
-    """With every mass, thrust and area 100 times smaller, all accelerations stay the same. The scaled problem must then
-    be numerically identical, so the solver behaves the same for any vehicle size. A fixed scale breaks this."""
-    k, overrides = 0.01, {"recovery/mode": sol.cfg.recovery.mode}
-    for el in etree.parse(str(CASE)).getroot().iter():
-        if isinstance(el.tag, str) and re.search(r"(_kg|_N|_area_m2)$", el.tag):
-            overrides["/".join(x.tag for x in reversed([el, *el.iterancestors()][:-1]))] = float(el.text) * k
-    assert len(overrides) == 19                          # mode + 18; a new mass, thrust or area must be covered too
-    for a, b in zip(scaled_problem(sol, sol.cfg, 1), scaled_problem(sol, config.load(CASE, overrides), k)):
+    """The scaled problem of a similar vehicle must be numerically identical, so the solver behaves the same for any
+    vehicle size. A fixed scale anywhere breaks this."""
+    k = 0.01
+    small = config.load(CASE, similar_vehicle(k) | {"recovery/mode": sol.cfg.recovery.mode})
+    for a, b in zip(scaled_problems(sol, sol.cfg, 1), scaled_problems(sol, small, k), strict=True):
         assert a == pytest.approx(b, rel=1e-9, abs=1e-9)
+
+
+def test_similar_small_vehicle_solves_to_the_same_payload(rtls):
+    """End to end, including the starting guess: payload is exactly proportional to vehicle size."""
+    k = 0.01
+    assert solve(similar_vehicle(k)).payload_kg == pytest.approx(k * rtls.payload_kg, rel=1e-5)

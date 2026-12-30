@@ -67,7 +67,8 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_touchdown` | site or zero height, velocity, tilt |
 | `test_phase_durations` | separation coast, minimum flip, burn durations |
 | `test_open_loop_flight` | open-loop insertion and touchdown errors |
-| `test_scaling_follows_the_vehicle` | the scaled NLP is identical for a vehicle with masses, thrusts and areas 100 times smaller, 1e-9 |
+| `test_scaling_follows_the_vehicle` | ascent, return and joint NLP are identical for a vehicle with masses, thrusts and areas 100 times smaller, 1e-9 |
+| `test_similar_small_vehicle_solves_to_the_same_payload` | the same vehicle solved end to end, rtls, rel 1e-5 |
 | `test_payload_matches_baseline` | payload within 5 kg of [baseline.json](baseline.json) |
 
 **`tests/test_ocp.py`** checks the transcription (`ocp.NLP`) alone, on problems with known optimal solutions:
