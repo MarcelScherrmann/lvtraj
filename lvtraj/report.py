@@ -119,6 +119,8 @@ def summary(res, H):
         n = max(peak, key=lambda phase: peak[phase])
         limits.append(dict(id=x.id, quantity=x.quantity, limit=x.value, peak=peak[n], peak_phase=n,
                            active=peak[n] > 0.995 * x.value, payload_gain_per_percent_kg=price[x.id]))
+    not_applied = {x.id: [phase for phase in x.phases if phase not in H] for x in c.path_constraints.limits}
+    not_applied = {limit_id: phases for limit_id, phases in not_applied.items() if phases}
     covered = {(x.quantity, n) for x in c.path_constraints.limits for n in x.phases}
     free = {q: {n: res.peaks[n][q] for n in H if (q, n) not in covered} for q in QUANT}
     phases = []
@@ -136,7 +138,7 @@ def summary(res, H):
              fairing=dict(time_s=float(J["t_s"][0]), altitude_km=float(J["alt_m"][0] / 1e3),
                           flux_at_jettison_W_m2=float(free_molecular[0]),
                           peak_flux_after_W_m2=float(free_molecular.max()), limit_W_m2=c.ascent.fairing_heat_flux_W_m2),
-             limits=limits, unconstrained_peaks=free,
+             limits=limits, limits_not_applied=not_applied, unconstrained_peaks=free,
              open_loop_check=open_loop(res), solver=res.stats)
     if mis.back:
         L = H["landing"]
@@ -223,6 +225,8 @@ def text(s):
     L += [f"  {x['id']:<18}{x['peak']:10.4g}{x['limit']:10.4g}  {x['peak_phase']:<10}"
           + (f"{x['payload_gain_per_percent_kg']:14.2f} kg" if x["active"] else f"{'not active':>17}")
           for x in s["limits"]]
+    L += [f"  limit {limit_id} not applied in {', '.join(phases)}: not flown"
+          for limit_id, phases in s["limits_not_applied"].items()]
     L += [f"  open loop {k}: {v:.3g}" for k, v in s["open_loop_check"].items()]
     return "\n".join(L)
 

@@ -23,10 +23,14 @@ class Phase:
     alpha_max_deg: float | None = None      # total angle of attack limit
     aft: bool = False                # engines-first flight: b opposes velocity
     limits: tuple = ()               # (id, quantity, value) path constraints
-    heat_k: float = 0.0              # Sutton-Graves C/sqrt(rn): flux = k*sqrt(rho)*V^3
+    heat_k: float = np.nan           # Equation: heat flux = heat_k * sqrt(rho) * V^3 (Sutton-Graves)
     rate_max: float | None = None           # rad/s, body axis
     h_min: float = 0.0
     branch: str = "ascent"
+
+    def __post_init__(self):
+        if np.isnan(self.heat_k) and any(quantity == "heat_flux_W_m2" for _, quantity, _ in self.limits):
+            raise ValueError(f"phase '{self.name}' has a heat flux limit but no heat_k")
 
 
 @dataclass

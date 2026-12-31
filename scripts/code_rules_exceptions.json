@@ -374,7 +374,6 @@
    "(lb, ub) duration [s]",
    "(lb, ub); equal bounds fix the throttle",
    "-d(objective)/d(relative limit), summed per limit id",
-   "Sutton-Graves C/sqrt(rn): flux = k*sqrt(rho)*V^3",
    "angle between unit vectors p, q: tan(a/2) = |p - q| / |p + q|. Exact for any step; the small",
    "engines-first flight: b opposes velocity",
    "fixed body axis (vertical rise)",

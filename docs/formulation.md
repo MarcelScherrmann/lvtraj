@@ -29,7 +29,8 @@ m' = -n th T_vac / (Isp_vac G0)
   `F_aero = -0.5 rho V S [ CA (v.b) b + CN_alpha v_perp ]`, `v_perp = v - (v.b) b`.
   Axial force is `q S CA cos(alpha)`; normal force is `q S CN_alpha sin(alpha)` (linear in `sin(alpha)`, not `alpha`).
   `CA = drag_factor * PCHIP(Mach)` from the XML table; `drag_factor` is 1 for unpowered and ascent phases and the
-  burn's `drag_factor` for return burns (`Mission._model`). The NLP clamps Mach to the table range; `verify` clamps
+  burn's `drag_factor` for return burns (`Mission._model`). The NLP clamps Mach to the table range, and a solution
+  beyond its end raises `SolveError`; `verify` clamps
   only the upper end (same result while the table starts at Mach 0).
 - **Regularised speed** in the NLP: `V = sqrt(v.v + 1e-4)` (**hard-coded**), keeps derivatives finite at rest.
 - **Altitude** (`models.altitude`): `h = |R| - RE (1-F) / sqrt((1-F)^2 (1-s^2) + s^2)`, `s = z/|R|`, i.e. height
@@ -40,7 +41,7 @@ m' = -n th T_vac / (Isp_vac G0)
 ## Atmosphere (`models.us76`, `models.ln_rho`, `models.ln_p`, `models.sound`)
 
 - `us76`: exact US76 below 86 km (geopotential layers); above, log-linear interpolation of the published density table
-  (NASA TM-X-74335, Table I) up to 1000 km, pressure scaled with density, speed of sound held at its 86 km value. Altitude clamped to -2...1000 km.
+  (NASA TM-X-74335, Table I) up to 1000 km, pressure scaled with density, speed of sound held at its 86 km value. Altitude clamped to -2...1000 km; a perigee above 1000 km is rejected.
 - NLP uses smooth fits of `us76` on knots every 1 km up to 86 km, then the table knots: cubic splines of `ln rho`,
   `ln p`, PCHIP of sound speed (`SXSpline`, argument clamped).
 - Difference NLP vs `us76` (checked for this document): density within 0.5 % from 0 to 478 km. Above 478 km the table

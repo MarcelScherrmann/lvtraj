@@ -80,13 +80,13 @@ def interval_errors(f, d):
 
 
 def path_quantities(frame, f, heat_k, y, b, th):
-    """Quantities that are limited along the path, at one state: those of the XML by their name there, and `alpha_deg`.
+    """Quantities that are limited along the path, at one state: those of the XML by their name there, `alpha_deg` and `mach`.
 
     Acceleration is signed. The angle of attack is that between body axis and velocity line, for either flight direction.
     Sensed acceleration is the total minus that of the same state with a massive vehicle (gravity and frame terms only).
     """
     r, v = y[:3], y[3:6]
-    rho, _, _ = M.us76(frame.to_geodetic(r)[2])
+    rho, _, speed_of_sound = M.us76(frame.to_geodetic(r)[2])
     speed = np.linalg.norm(v)
     sensed = f(y, b, th)[3:6] - f(np.r_[r, v, 1e30], b, th)[3:6]
     q = 0.5 * rho * speed ** 2
@@ -94,7 +94,7 @@ def path_quantities(frame, f, heat_k, y, b, th):
     sin_alpha = across / speed if speed > 0.5 else 0.0
     return {"dynamic_pressure_Pa": q, "heat_flux_W_m2": heat_k * np.sqrt(rho) * speed ** 3,
             "axial_accel_g": sensed @ b / M.G0, "alpha_deg": np.degrees(np.arctan2(across, along)),
-            "q_alpha_Pa_deg": np.degrees(q * sin_alpha)}
+            "mach": speed / speed_of_sound, "q_alpha_Pa_deg": np.degrees(q * sin_alpha)}
 
 
 def interval_peaks(frame, f, heat_k, d):

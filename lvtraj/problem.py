@@ -216,6 +216,14 @@ class Mission:
                 excess[n] = np.maximum(excess[n], peaks[n][x.quantity] / x.value - 1)
         return excess
 
+    def _check_aero_tables(self, phase_peaks):
+        """The solver holds the last value of a table beyond its end, so a solution that gets there is not valid."""
+        for name, peak in phase_peaks.items():
+            _, _, aero, _ = self._model(name)
+            if peak["mach"] > aero.mach[-1]:
+                raise SolveError(f"[{self.mode}] phase '{name}' reaches Mach {peak['mach']:.1f}, but its aerodynamic table "
+                                 f"ends at Mach {aero.mach[-1]:g}")
+
     def _refine(self, err, tol, excess, excess_tol):
         """Split every interval whose local error or excess over a path limit is above its tolerance.
 
@@ -272,4 +280,5 @@ class Mission:
         st["limit_excess_percent"] = float(100 * worst_excess)
         self.log(f"  mesh error {worst:.2f} m, path limits exceeded by up to {100 * worst_excess:.2f} %")
         phase_peaks = {n: {quantity: float(p.max()) for quantity, p in peaks[n].items()} for n in peaks}
+        self._check_aero_tables(phase_peaks)
         return Result(c, sol, pay, st, self, phase_peaks)

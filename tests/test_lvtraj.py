@@ -112,7 +112,9 @@ def test_iip_matches_integration():
 
 
 @pytest.mark.parametrize("ov", [{"stage1/dry_mass_kg": -1}, {"nope": 1}, {"orbit/inclination_deg": 10},
-                                {"path_constraints/limit[@id='return_heat']": 0}])
+                                {"path_constraints/limit[@id='return_heat']": 0},
+                                {"stage2/aero/mach": "0.1 2 4 10 30"},
+                                {"orbit/perigee_km": 1100, "orbit/apogee_km": 1200}])
 def test_bad_input_fails(ov):
     with pytest.raises(config.ConfigError):
         config.load(CASE, ov)

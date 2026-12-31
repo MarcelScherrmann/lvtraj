@@ -167,6 +167,21 @@ def test_reported_loads(sol, quantity):
         assert h[report.QUANT[quantity]] == pytest.approx(expected, rel=1e-3, abs=1), name
 
 
+def test_flight_beyond_the_aerodynamic_table_fails():
+    """Stage 2 reaches Mach 27 in the example. The solver would silently keep using the last value of the table."""
+    with pytest.raises(SolveError, match="reaches Mach 27.*ends at Mach 20"):
+        solve({"recovery/mode": "expendable", "stage2/aero/mach": "0 2 4 10 20"})
+
+
+def test_limits_of_phases_that_are_not_flown_are_reported(solutions):
+    not_applied = {mode: report.summary(sol, report.histories(sol))["limits_not_applied"]
+                   for mode, sol in ((mode, solutions(mode)) for mode in ("downrange", "rtls"))}
+    assert not_applied["rtls"] == {}
+    assert not_applied["downrange"]["return_heat"] == ["boostback"]
+    text = report.text(report.summary(solutions("downrange"), report.histories(solutions("downrange"))))
+    assert "limit return_heat not applied in boostback: not flown" in text
+
+
 def test_limit_exceeded_between_points_fails_without_refinement():
     """The mesh error is allowed to be large here, so only the path limits can stop the run."""
     with pytest.raises(SolveError, match="path limits exceeded by up to 1"):
