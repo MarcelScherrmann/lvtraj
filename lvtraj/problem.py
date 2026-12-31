@@ -17,8 +17,13 @@ _K = dict(rise=3, ascent=36, s2_coast=3, s2_burn1=10, s2_burn2=22, flip=8, boost
 LANDING_R, LANDING_V = 1e3, 1e2                  # m, m/s: touchdown needs tighter scaling than the flight
 
 
+def bounds_s(item):
+    """Shortest and longest duration of a phase or burn in the case file."""
+    return item.min_duration_s, item.max_duration_s
+
+
 def _burn_bounds(burn, throttle_min) -> dict[str, Any]:
-    return dict(throttle=(throttle_min, burn.throttle_max), T=(burn.min_duration_s, burn.max_duration_s))
+    return dict(throttle=(throttle_min, burn.throttle_max), T=bounds_s(burn))
 
 
 @dataclass
@@ -79,23 +84,25 @@ class Mission:
         up = dict(rate_max=a.max_attitude_rate_deg_s * deg)
         dn = dict(rate_max=r.max_attitude_rate_deg_s * deg,
                   h_min=r.pad_altitude_m if self.mode == "rtls" else 0.0, branch="return", mass_scale=self.scale_s1)
+        durations = self.c.phase_durations
         aft = dict(alpha_max_deg=r.max_alpha_deg, aft=True)
 
         if name == "rise":
-            return Phase(**k, mass_scale=self.scale_stack, T=(0.5, 60), throttle=(1, 1), b_fixed=np.array([0, 0, 1.0]))
+            return Phase(**k, mass_scale=self.scale_stack, T=bounds_s(durations.rise), throttle=(1, 1),
+                         b_fixed=np.array([0, 0, 1.0]))
         if name == "ascent":
-            return Phase(**k, mass_scale=self.scale_stack, T=(20, 400), throttle=(th1, 1),
+            return Phase(**k, mass_scale=self.scale_stack, T=bounds_s(durations.ascent), throttle=(th1, 1),
                          alpha_max_deg=a.max_alpha_deg, **up)
         if name == "s2_coast":
             return Phase(**k, mass_scale=self.scale_s2, T=(a.separation_coast_s,) * 2, **up)
         if name in ("s2_burn1", "s2_burn2"):
-            return Phase(**k, mass_scale=self.scale_s2, T=(5, 900), throttle=(th2, 1), **up)
+            return Phase(**k, mass_scale=self.scale_s2, T=bounds_s(getattr(durations, name)), throttle=(th2, 1), **up)
         if name == "flip":
-            return Phase(**k, T=(r.min_flip_s, 120), **dn)
+            return Phase(**k, T=bounds_s(durations.flip), **dn)
         if name == "coast":
-            return Phase(**k, T=(5, 1200), **dn)
+            return Phase(**k, T=bounds_s(durations.coast), **dn)
         if name == "aero":
-            return Phase(**k, T=(5, 600), **dn, **aft)
+            return Phase(**k, T=bounds_s(durations.aero), **dn, **aft)
         if name == "boostback":
             return Phase(**k, **_burn_bounds(r.boostback, th1), **dn)
         if name == "entry":

@@ -82,6 +82,13 @@ def test_two_physics_implementations_agree(name):
         assert a1[:3] == pytest.approx(a2[:3]) and a1[6] == pytest.approx(a2[6], rel=1e-9)
 
 
+@pytest.mark.parametrize("name", ["rise", "ascent", "s2_burn1", "s2_burn2", "flip", "coast", "aero"])
+def test_duration_bounds_come_from_the_case_file(name):
+    overrides = {f"phase_durations/{name}/min_duration_s": 31, f"phase_durations/{name}/max_duration_s": 37}
+    mission = Mission(config.load(CASE, overrides), log=quiet)
+    assert mission.phase(name).T == (31, 37)
+
+
 @pytest.mark.parametrize("limit, value", [("return_q", 70000), ("return_q_alpha", 300000)])
 def test_constraint_price_matches_finite_difference(solutions, limit, value):
     """The reported payload value of a limit must equal the change found by re-solving. q-alpha is constrained squared.
@@ -114,6 +121,7 @@ def test_iip_matches_integration():
 @pytest.mark.parametrize("ov", [{"stage1/dry_mass_kg": -1}, {"nope": 1}, {"orbit/inclination_deg": 10},
                                 {"path_constraints/limit[@id='return_heat']": 0},
                                 {"stage2/aero/mach": "0.1 2 4 10 30"},
+                                {"phase_durations/coast/max_duration_s": 5},
                                 {"orbit/perigee_km": 1100, "orbit/apogee_km": 1200}])
 def test_bad_input_fails(ov):
     with pytest.raises(config.ConfigError):

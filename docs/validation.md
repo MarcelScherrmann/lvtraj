@@ -118,8 +118,8 @@ temporary XML (pytest `tmp_path`). Do not add case files to `configs/` without t
 ## Plausibility checks on a result
 
 1. **Phase durations against bounds** ([formulation phase table](formulation.md#phase-table-missionphase)). In the
-   baseline, rtls `flip` sits at `min_flip_s` = 12 s, and downrange `flip` at the second site at its hard-coded 120 s upper
-   bound. In downrange the split between `flip` and `coast` is arbitrary: 12.7 s or 119.9 s of flip change payload by
+   baseline, rtls `flip` sits at its lower bound of 12 s, and downrange `flip` at the second site at its upper bound of
+   120 s. In downrange the split between `flip` and `coast` is arbitrary: 12.7 s or 119.9 s of flip change payload by
    0.2 kg. Any other phase at a bound needs an explanation.
 2. **Active limits** and their payload value (`summary.json` `limits`). A limit that becomes active or inactive is a
    change to explain.

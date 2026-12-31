@@ -4,6 +4,8 @@ Format: one section per version, newest first. Payload changes to the baseline a
 
 ## Unreleased
 
+- Duration bounds of all phases come from the new required section `phase_durations` (#1). It replaces
+  `recovery/min_flip_s`. Results are unchanged.
 - New baseline, approved by the owner on 2026-12-31. Payload changes: example -2.4 / -4.7 / 0.0 kg, second site
   -1.2 / -4.9 / -1.0 kg (expendable / downrange / rtls), mainly from the linear throttle (#34).
 - Throttle is linear within each mesh interval, so its limits hold everywhere (#34). It was flown at 0.33 with a limit of

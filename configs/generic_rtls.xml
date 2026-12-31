@@ -67,7 +67,6 @@
     <pad_altitude_m>0</pad_altitude_m>
     <recovery_hardware_kg>3000</recovery_hardware_kg>
     <landing_reserve_kg>2000</landing_reserve_kg>
-    <min_flip_s>12</min_flip_s>
     <max_attitude_rate_deg_s>10</max_attitude_rate_deg_s>
     <max_alpha_deg>8</max_alpha_deg>
     <touchdown_speed_m_s>1</touchdown_speed_m_s>
@@ -94,6 +93,36 @@
       <drag_factor>0.3</drag_factor>
     </landing>
   </recovery>
+  <phase_durations>
+    <rise>
+      <min_duration_s>0.5</min_duration_s>
+      <max_duration_s>60</max_duration_s>
+    </rise>
+    <ascent>
+      <min_duration_s>20</min_duration_s>
+      <max_duration_s>400</max_duration_s>
+    </ascent>
+    <s2_burn1>
+      <min_duration_s>5</min_duration_s>
+      <max_duration_s>900</max_duration_s>
+    </s2_burn1>
+    <s2_burn2>
+      <min_duration_s>5</min_duration_s>
+      <max_duration_s>900</max_duration_s>
+    </s2_burn2>
+    <flip>
+      <min_duration_s>12</min_duration_s>
+      <max_duration_s>120</max_duration_s>
+    </flip>
+    <coast>
+      <min_duration_s>5</min_duration_s>
+      <max_duration_s>1200</max_duration_s>
+    </coast>
+    <aero>
+      <min_duration_s>5</min_duration_s>
+      <max_duration_s>600</max_duration_s>
+    </aero>
+  </phase_durations>
   <!-- Every limit is an upper bound on one quantity over the listed phases. Add, remove or split
   them freely.
        heat_flux is Sutton-Graves stagnation-point flux; axial_accel is sensed (thrust + aerodynamics). -->

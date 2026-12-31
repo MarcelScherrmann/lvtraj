@@ -76,6 +76,8 @@ def _check(c):
             other = seen.setdefault((lim.quantity, p), lim.id)
             need(other == lim.id and lim.phases.count(p) == 1,
                  f"{lim.quantity} in phase '{p}' is limited twice ('{other}', '{lim.id}')")
+    for name, duration in vars(c.phase_durations).items():
+        need(duration.max_duration_s > duration.min_duration_s, f"{name}: max_duration_s <= min_duration_s")
     r = c.recovery
     if r.mode != "expendable":
         for n in ("boostback", "entry", "landing"):

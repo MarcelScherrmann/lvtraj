@@ -106,15 +106,15 @@ No alpha limit in `rise` (axis fixed vertical), S2 phases, `flip`, `boostback`, 
 
 | Phase | Engines (`Mission._model`) | Throttle | Duration bounds s | Other |
 |---|---|---|---|---|
-| `rise` | S1 all, `b` fixed up | 1 | 0.5-60 **hard-coded** | ends at `vertical_rise_m` |
-| `ascent` | S1 all | `throttle_min`..1 | 20-400 **hard-coded** | alpha, ascent rate limit |
+| `rise` | S1 all, `b` fixed up | 1 | XML min/max | ends at `vertical_rise_m` |
+| `ascent` | S1 all | `throttle_min`..1 | XML min/max | alpha, ascent rate limit |
 | `s2_coast` | none, S2 aero | 0 | = `separation_coast_s` | |
-| `s2_burn1`, `s2_burn2` | S2 one engine | `throttle_min`..1 | 5-900 **hard-coded** | fairing off between them |
-| `flip` | none | 0 | `min_flip_s`-120 (upper **hard-coded**) | return rate limit |
+| `s2_burn1`, `s2_burn2` | S2 one engine | `throttle_min`..1 | XML min/max | fairing off between them |
+| `flip` | none | 0 | XML min/max | return rate limit |
 | `boostback` | `boostback/engines` | `throttle_min`..`throttle_max` | XML min/max | rtls only |
-| `coast` | none | 0 | 5-1200 **hard-coded** | |
+| `coast` | none | 0 | XML min/max | |
 | `entry` | `entry/engines` | as boostback | XML min/max | engines-first alpha |
-| `aero` | none | 0 | 5-600 **hard-coded** | engines-first alpha |
+| `aero` | none | 0 | XML min/max | engines-first alpha |
 | `landing` | `landing/engines` | as boostback | XML min/max | |
 
 ## Links, boundary conditions, objective (`Mission.build`)
