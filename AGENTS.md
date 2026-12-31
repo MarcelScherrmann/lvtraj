@@ -22,7 +22,7 @@ uv run lvtraj compare configs/generic_rtls.xml --out results       # all three m
 uv run python scripts/diff_results.py results                      # compare with docs/baseline.json
 uv run python scripts/diff_results.py before/ after/               # compare two result folders
 uv run --locked python scripts/validate_change.py                   # mesh, guess and second site, about 8 min
-uv run python scripts/inject_errors.py                             # do the tests notice errors? about 20 min
+uv run --locked python scripts/inject_errors.py --only inclination  # do the tests notice errors? all of them run in CI
 uv run --locked python scripts/check.py lint                       # ruff, code rules, types; a few seconds
 ```
 

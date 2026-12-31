@@ -1,16 +1,18 @@
 """Check that the tests notice deliberate physics errors.
 
-Each error is applied to a temporary copy of the repository, and the fast tests are run on it. An error counts as
-caught only if a test other than the baseline comparison fails, because the baseline says that a result changed, not
-that it is wrong.
-When a case no longer solves, the solution tests fail without having checked anything. This is shown, and the error then
-counts as caught only if another test fails too. Exit code 1 when an error is not caught, or when the unchanged code fails.
+Each error is applied to a temporary copy of the repository. The fast tests run first, and the tests of whole solutions
+only if the fast ones did not notice the error. An error counts as caught only if a test other than the baseline
+comparison fails, because the baseline says that a result changed, not that it is wrong. When a case no longer solves,
+the solution tests fail without having checked anything; the error then counts as caught only if another test fails too.
+Exit code 1 when an error is not caught, when the tests do not finish in time, or when the unchanged code fails.
 
-    uv run python scripts/inject_errors.py                    # all errors, about 20 min on 2 cores
-    uv run python scripts/inject_errors.py --only inclination # names containing this text
-    uv run python scripts/inject_errors.py --list
+    uv run --locked python scripts/inject_errors.py                    # all errors
+    uv run --locked python scripts/inject_errors.py --only inclination # names containing this text
+    uv run --locked python scripts/inject_errors.py --part 1/6         # the first of six equal parts, as in CI
+    uv run --locked python scripts/inject_errors.py --list
 
-Not part of CI. Run it after changing the tests, or when adding a constraint, together with a new entry below.
+CI runs it weekly and for pull requests that change physics, solver or tests. Add an entry below with every new physics
+test: an error that this test catches.
 """
 import argparse
 import concurrent.futures
@@ -24,7 +26,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_TEST = "test_payload_matches_baseline"
-UNSOLVED = "case does not solve|SolveError|GuessError"      # in a failure message: the test could not check anything
+UNSOLVED = "case does not solve|SolveError|GuessError"
+FAST_TESTS = (("tests/test_ocp.py", "tests/test_lvtraj.py"), ("-k", "not price and not infeasible and not injected"))
+SOLUTION_TESTS = (("tests/test_solution.py",), ())
+TIME_LIMIT_S = 25 * 60
+
+
+class TestsDidNotRun(Exception):
+    pass
+
 
 # name: (file in lvtraj/, original text, replacement). The original text must occur exactly once.
 ERRORS = {
@@ -76,38 +86,63 @@ ERRORS = {
 }
 
 
+def pytest_output(folder, files, options):
+    """Output of the given test files in a copy of the repository. Raises TestsDidNotRun when they did not finish."""
+    command = [sys.executable, "-m", "pytest", "-q", "--tb=line", "-rfE", "-p", "no:cacheprovider", *files, *options]
+    try:
+        result = subprocess.run(command, cwd=folder, capture_output=True, text=True, timeout=TIME_LIMIT_S,
+                                env=dict(os.environ, OMP_NUM_THREADS="1", COLUMNS="400"))
+    except subprocess.TimeoutExpired:
+        raise TestsDidNotRun(f"tests not finished after {TIME_LIMIT_S / 60:.0f} min") from None
+    if result.returncode not in (0, 1):
+        raise TestsDidNotRun((result.stdout + result.stderr).strip().splitlines()[-1])
+    return result.stdout
+
+
 def run(name):
+    """(name, names of the failed tests, remark) for one error, or for the unchanged code when the name is None."""
     with tempfile.TemporaryDirectory(prefix="lvtraj_inject_") as folder:
-        tmp = Path(folder)
-        for d in ("lvtraj", "tests", "configs", "docs", "scripts"):
-            shutil.copytree(ROOT / d, tmp / d, ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copy(ROOT / "pyproject.toml", tmp)
+        for copied in ("lvtraj", "tests", "configs", "docs", "scripts"):
+            shutil.copytree(ROOT / copied, Path(folder) / copied, ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copy(ROOT / "pyproject.toml", folder)
         if name:
             file, old, new = ERRORS[name]
-            path = tmp / "lvtraj" / file
+            path = Path(folder) / "lvtraj" / file
             code = path.read_text()
             if code.count(old) != 1:
                 return name, None, f"original text occurs {code.count(old)} times in {file}: update this script"
             path.write_text(code.replace(old, new))
-        p = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=line", "-rfE", "-p", "no:cacheprovider",
-                            "--ignore=tests/test_check.py", "--ignore=tests/test_protected_changes.py",
-                            "-k", "not price and not infeasible and not injected"], cwd=tmp, capture_output=True, text=True,
-                           env=dict(os.environ, OMP_NUM_THREADS="1", COLUMNS="400"))
-    if p.returncode not in (0, 1):                               # 2 and above: the tests did not run
-        return name, None, (p.stdout + p.stderr).strip().splitlines()[-1]
-    unsolved = re.search(UNSOLVED, p.stdout)
-    failed = {t for t, why in re.findall(r"^(?:FAILED|ERROR) \S+::(\w+)\S*(.*)$", p.stdout, re.M)
-              if not re.search(UNSOLVED, why)}
-    return name, sorted(failed), "the case does not solve; " if unsolved else ""
+        failed, remark = set(), ""
+        for files, options in (FAST_TESTS, SOLUTION_TESTS):
+            try:
+                output = pytest_output(folder, files, options)
+            except TestsDidNotRun as problem:
+                return name, None, str(problem)
+            if re.search(UNSOLVED, output):
+                remark = "the case does not solve; "
+            failed |= {test for test, reason in re.findall(r"^(?:FAILED|ERROR) \S+::(\w+)\S*(.*)$", output, re.M)
+                       if not re.search(UNSOLVED, reason)}
+            if name and failed - {BASELINE_TEST}:
+                break
+    return name, sorted(failed), remark
+
+
+def selected(names, part):
+    """Every n-th name, starting at the i-th, for the part "i/n"."""
+    index, count = (int(number) for number in part.split("/"))
+    if not 1 <= index <= count:
+        raise ValueError(f"part {part} does not exist")
+    return names[index - 1::count]
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", default="", help="run only errors whose name contains this text")
+    ap.add_argument("--part", default="1/1", metavar="I/N", help="run only the I-th of N equal parts")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--jobs", type=int, default=2)
     a = ap.parse_args()
-    names = [n for n in ERRORS if a.only in n]
+    names = selected([n for n in ERRORS if a.only in n], a.part)
     if a.list:
         print("\n".join(names))
         return 0
