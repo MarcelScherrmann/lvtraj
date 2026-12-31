@@ -30,7 +30,7 @@ m' = -n th T_vac / (Isp_vac G0)
   Axial force is `q S CA cos(alpha)`; normal force is `q S CN_alpha sin(alpha)` (linear in `sin(alpha)`, not `alpha`).
   `CA = drag_factor * PCHIP(Mach)` from the XML table; `drag_factor` is 1 for unpowered and ascent phases and the
   burn's `drag_factor` for return burns (`Mission._model`). The NLP clamps Mach to the table range, and a solution
-  beyond its end raises `SolveError`; `verify` clamps
+  beyond its end below 86 km raises `SolveError`; `verify` clamps
   only the upper end (same result while the table starts at Mach 0).
 - **Regularised speed** in the NLP: `V = sqrt(v.v + 1e-4)` (**hard-coded**), keeps derivatives finite at rest.
 - **Altitude** (`models.altitude`): `h = |R| - RE (1-F) / sqrt((1-F)^2 (1-s^2) + s^2)`, `s = z/|R|`, i.e. height
@@ -64,7 +64,7 @@ them in between.
 
 `Mission.phase` passes each phase every limit whose `phases` list names it; `NLP.add` raises `ValueError` for a
 quantity it has no branch for. A limit naming a phase absent in the current mode (e.g. `boostback` in downrange)
-is skipped without a message. All limits are pointwise; there is no integrated quantity yet.
+is not applied; the summary says so (`limits_not_applied`). All limits are pointwise; there is no integrated quantity yet.
 
 ## Transcription (`ocp.NLP.add`)
 

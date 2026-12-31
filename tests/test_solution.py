@@ -168,9 +168,15 @@ def test_reported_loads(sol, quantity):
 
 
 def test_flight_beyond_the_aerodynamic_table_fails():
-    """Stage 2 reaches Mach 27 in the example. The solver would silently keep using the last value of the table."""
-    with pytest.raises(SolveError, match="reaches Mach 27.*ends at Mach 20"):
-        solve({"recovery/mode": "expendable", "stage2/aero/mach": "0 2 4 10 20"})
+    """Stage 2 passes Mach 10 below 86 km. The solver would silently keep using the last value of the table."""
+    with pytest.raises(SolveError, match="s2_.*reaches Mach 1.*ends at Mach 9"):
+        solve({"recovery/mode": "expendable", "stage2/aero/mach": "0 2 4 8 9"})
+
+
+def test_transfer_orbit_is_not_limited_by_the_aerodynamic_table():
+    """At perigee the speed corresponds to Mach 36, beyond the end of the table, but there is no air to speak of."""
+    sol = solve({"recovery/mode": "expendable", "orbit/apogee_km": 35786, "numerics/guess_payload_kg": 5000})
+    assert sol.peaks["s2_burn2"]["mach"] < 30
 
 
 def test_limits_of_phases_that_are_not_flown_are_reported(solutions):
