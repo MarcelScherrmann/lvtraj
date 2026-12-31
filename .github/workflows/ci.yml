@@ -27,7 +27,9 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.14.0"
-      - run: uv run ruff check --output-format github .
+      - run: uv run python scripts/check.py lint
+        env:
+          RUFF_OUTPUT_FORMAT: github
 
   test:
     runs-on: ubuntu-24.04
@@ -37,7 +39,7 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.14.0"
-      - run: uv run pytest --durations=5
+      - run: uv run python scripts/check.py test
 
   # Solves the example case in all modes and compares it with docs/baseline.json.
   # diff_results.py exits with 1 when a payload moves by more than 5 kg.
@@ -49,14 +51,12 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: "0.14.0"
-      - name: Solve the example case
-        run: uv run lvtraj compare configs/generic_rtls.xml --out results
-      - name: Compare with the baseline
+      - name: Solve the example case and compare with the baseline
         shell: bash              # enables pipefail, so a failing comparison fails the step
-        run: uv run python scripts/diff_results.py results | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+        run: uv run python scripts/check.py baseline | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: baseline-results
-          path: results/
+          path: results/check/
           retention-days: 30

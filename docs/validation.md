@@ -38,8 +38,8 @@ that changes quickly between collocation points.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request and on `main`: `ruff check`, the full test suite, and `compare` on
-the example case followed by `scripts/diff_results.py`. The comparison table is in the run summary; `summary.json`,
+`.github/workflows/ci.yml` runs `scripts/check.py` on every pull request and on `main`, one job
+per check: `lint`, `test` and `baseline`. The comparison table is in the run summary; `summary.json`,
 trajectories and plots are kept for 30 days as the artifact `baseline-results`. CI does not run the mesh, guess and
 second-site checks, so the `validate-change` procedure still applies to solver and physics changes.
 On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg.

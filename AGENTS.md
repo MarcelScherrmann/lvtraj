@@ -14,6 +14,7 @@ only: compare every change with the baseline ([docs/validation.md](docs/validati
 ## Commands
 
 ```bash
+uv run --locked python scripts/check.py                             # everything CI checks, about 5 min
 uv run pytest                                                      # all tests, about 2 min
 uv run pytest -k "not price and not infeasible"                    # skips the two slow tests
 uv run lvtraj solve configs/generic_rtls.xml --out results/rtls    # smoke test, about 15 s
@@ -93,12 +94,10 @@ not confirmed with the code or a run as "unverified".
 
 A change is done when all of these hold:
 
-1. `uv run pytest` passes, with test bounds and tolerances unchanged.
-2. `uv run ruff check .` shows no findings.
-3. `compare` on the example case is diffed against the baseline. Every payload change above 5 kg is intended and
-   explained.
-4. For solver or physics changes: the mesh and guess checks in [docs/validation.md](docs/validation.md) hold, and the
+1. `uv run --locked python scripts/check.py` passes, with test bounds and tolerances unchanged.
+2. Every payload change above 5 kg is intended and explained.
+3. For solver or physics changes: the mesh and guess checks in [docs/validation.md](docs/validation.md) hold, and the
    second-site case is diffed with `--case second_site`.
-5. `histories.png` has been looked at, and phase durations have been checked against their bounds.
-6. `git diff` shows no unrelated change. The docs, the backlog and `CHANGELOG.md` are updated in the same commit.
-7. The before and after report (rule 8) is given to the owner.
+4. `histories.png` has been looked at, and phase durations have been checked against their bounds.
+5. `git diff` shows no unrelated change. The docs, the backlog and `CHANGELOG.md` are updated in the same commit.
+6. The before and after report (rule 8) is given to the owner.
