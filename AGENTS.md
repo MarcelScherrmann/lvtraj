@@ -66,7 +66,8 @@ case.xml -> config.load -> Mission(cfg) -> Guess -> NLP: ascent only -> NLP: ret
 | `models.py` | Earth, atmosphere, aero, thrust (CasADi) | `rhs`, `Frame`, `us76` |
 | `ocp.py` | generic transcription, path limits, IPOPT | `NLP.add`, `NLP.solve` |
 | `guess.py` | simulated starting guess | `Guess.ascent`, `Guess.back` |
-| `problem.py` | phases, links, objective, solve order, refinement | `Mission.phase`, `Mission.build`, `Mission.solve` |
+| `phases.py` | everything that defines a flight phase | `all_phases` |
+| `problem.py` | links, objective, solve order, refinement | `Mission.build`, `Mission.solve` |
 | `verify.py` | second dynamics, interval errors | `make_rhs`, `interval_errors` |
 | `report.py` | histories, open-loop flight, files, plots | `histories`, `summary`, `open_loop` |
 

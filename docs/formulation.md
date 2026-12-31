@@ -24,13 +24,13 @@ m' = -n th T_vac / (Isp_vac G0)
 
 - **Gravity**, J2: `g = -MU/|R|^3 [ R (1 + j (1 - 5 z^2/|R|^2)) + 2 j z k ]`, `j = 1.5 J2 RE^2/|R|^2`, `z = R.k`.
   `verify.make_rhs` writes the same in ECEF component form.
-- **Thrust**: `T = n (th T_vac - p A_exit)` along `+b`, `n` engines of the phase (`Mission._model`). Throttle scales
+- **Thrust**: `T = n (th T_vac - p A_exit)` along `+b`, `n` engines of the phase (`phases.py`). Throttle scales
   vacuum thrust; the back-pressure loss is not throttled.
 - **Aerodynamics**, body-axis model, symmetric in `+-b`, so it serves nose-first and engines-first flight:
   `F_aero = -0.5 rho V S [ CA (v.b) b + CN_alpha v_perp ]`, `v_perp = v - (v.b) b`.
   Axial force is `q S CA cos(alpha)`; normal force is `q S CN_alpha sin(alpha)` (linear in `sin(alpha)`, not `alpha`).
   `CA = drag_factor * PCHIP(Mach)` from the XML table; `drag_factor` is 1 for unpowered and ascent phases and the
-  burn's `drag_factor` for return burns (`Mission._model`). The NLP clamps Mach to the table range, and a solution
+  burn's `drag_factor` for return burns (`phases.py`). The NLP clamps Mach to the table range, and a solution
   beyond its end below 86 km raises `SolveError`; `verify` clamps
   only the upper end (same result while the table starts at Mach 0).
 - **Regularised speed** in the NLP: `V = sqrt(v.v + 1e-4)` (**hard-coded**), keeps derivatives finite at rest.
@@ -58,8 +58,8 @@ m' = -n th T_vac / (Isp_vac G0)
 | `axial_accel_g` | `ax = T/m + F_aero.b/m`, sensed along `b` | `-1 <= ax/(L G0) <= 1`: **two-sided** |
 | `q_alpha_Pa_deg` | `qa2 = (0.5 rho)^2 V^2 abs(v_perp)^2 = (q sin(alpha))^2` | `qa2 / radians(L)^2 <= 1` (squared) |
 
-`r_n` is `path_constraints/return_nose_radius_m` for phases in `RETURN`, otherwise `ascent_nose_radius_m`
-(`Mission.phase`). Heat flux is assembled in `NLP.add` from `rho`, `V` and `Phase.heat_k`, so Sutton-Graves sits in
+`r_n` is `path_constraints/return_nose_radius_m` for the return phases, otherwise `ascent_nose_radius_m`
+(`phases.py`). Heat flux is assembled in `NLP.add` from `rho`, `V` and `Phase.heat_k`, so Sutton-Graves sits in
 `ocp.py` (backlog). Limits apply at every column (nodes and midpoints); mesh refinement checks
 them in between.
 
@@ -70,7 +70,7 @@ is not applied; the summary says so (`limits_not_applied`). All limits are point
 ## Transcription (`ocp.NLP.add`)
 
 - Hermite-Simpson, separated form. `K` intervals per phase, columns `2K+1` (even = nodes, odd = midpoints), uniform
-  initial mesh `_K[phase] * mesh_scale` intervals, at least 3 (`Mission.__init__`). `ocp.points` gives normalised
+  initial mesh `FlightPhase.intervals * mesh_scale` intervals, at least 3 (`Mission.__init__`). `ocp.points` gives normalised
   times.
 - Free variables per column: `r, v, m, b, th`; one duration `T` per phase. The body axis at midpoints is independent, throttle is the mean of its neighbours (`:linear throttle`).
 - Defects, scaled state `x`, scaled derivative `f = dx * SCALE_T / scale`, `h = T * mesh`:
@@ -102,9 +102,9 @@ is not applied; the summary says so (`limits_not_applied`). All limits are point
 
 No alpha limit in `rise` (axis fixed vertical), S2 phases, `flip`, `boostback`, `coast`, `landing`.
 
-### Phase table (`Mission.phase`)
+### Phase table (`phases.all_phases`)
 
-| Phase | Engines (`Mission._model`) | Throttle | Duration bounds s | Other |
+| Phase | Engines (`phases.py`) | Throttle | Duration bounds s | Other |
 |---|---|---|---|---|
 | `rise` | S1 all, `b` fixed up | 1 | XML min/max | ends at `vertical_rise_m` |
 | `ascent` | S1 all | `throttle_min`..1 | XML min/max | alpha, ascent rate limit |

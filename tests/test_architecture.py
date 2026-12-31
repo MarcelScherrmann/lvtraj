@@ -8,13 +8,16 @@ from conftest import ROOT
 ALLOWED_IMPORTS = {
     "__init__": set(),
     "__main__": {"config", "guess", "ocp", "problem", "report", "solution"},
+    "conditions": {"models", "ocp"},
     "config": set(),
     "guess": {"models", "ocp"},
+    "masses": set(),
     "models": set(),
     "ocp": set(),
-    "problem": {"guess", "models", "ocp", "provenance", "verify"},
+    "phases": set(),
+    "problem": {"conditions", "guess", "masses", "models", "ocp", "phases", "provenance", "verify"},
     "provenance": {"__version__"},
-    "report": {"models", "problem", "verify"},
+    "report": {"models", "verify"},
     "solution": {"config", "ocp", "problem"},
     "verify": {"models"},
 }

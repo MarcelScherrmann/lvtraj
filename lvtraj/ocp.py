@@ -26,7 +26,6 @@ class Phase:
     heat_k: float = np.nan           # Equation: heat flux = heat_k * sqrt(rho) * V^3 (Sutton-Graves)
     rate_max: float | None = None           # rad/s, body axis
     h_min: float = 0.0
-    branch: str = "ascent"
 
     def __post_init__(self):
         if np.isnan(self.heat_k) and any(quantity == "heat_flux_W_m2" for _, quantity, _ in self.limits):
