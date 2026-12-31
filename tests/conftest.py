@@ -13,8 +13,12 @@ CASE = ROOT / "configs/generic_rtls.xml"
 MODES = ("expendable", "downrange", "rtls")
 
 
+def quiet_mission(overrides=None):
+    return Mission(config.load(CASE, overrides or {}), log=lambda *_: None)
+
+
 def solve(overrides=None, warm=None):
-    return Mission(config.load(CASE, overrides or {}), log=lambda *a: None).solve(warm=warm)
+    return quiet_mission(overrides).solve(warm=warm)
 
 
 @pytest.fixture(scope="session")

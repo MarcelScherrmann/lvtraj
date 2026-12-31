@@ -12,6 +12,7 @@ Needs [uv](https://docs.astral.sh/uv/). The first command creates the environmen
 ```bash
 uv run lvtraj solve   configs/generic_rtls.xml --out results/rtls      # one case
 uv run lvtraj compare configs/generic_rtls.xml --out results           # expendable, downrange and rtls
+uv run lvtraj report  results/rtls                                        # write the reports again, without solving
 uv run lvtraj sweep   configs/generic_rtls.xml --param stage1/dry_mass_kg --values 23000 25000 27000 --out results/dry
 uv run pytest                                                          # about two minutes
 ```
@@ -79,10 +80,13 @@ Phases: `rise ascent s2_coast s2_burn1 s2_burn2 flip boostback coast entry aero 
 
 | File | Contents |
 |---|---|
-| `summary.json` | payload, staging, phase budget, constraint peaks and payload value, checks, solver statistics |
+| `summary.json` | payload, staging, phase budget, constraint peaks and payload value, checks, solver statistics and settings, version, commit and libraries |
+| `case.xml`, `solution.npz` | the case as solved, with all `--set` values, and the full solution; format in `lvtraj/solution.py` |
 | `trajectory.csv` | state, controls, loads, heating and drag-free impact point at every mesh point |
 | `profile.png`, `histories.png` | altitude over downrange; time histories with limits |
-| `compare.png`, `sweep.csv`, `sweep.png` | written by `compare` and `sweep` |
+| `compare.png`, `sweep.csv`, `sweep.png` | written by `compare` and `sweep`; `sweep` also saves the solution of every value |
+
+`solve` and `sweep` accept `--warm FOLDER` to start from a saved solution.
 
 ## Method
 

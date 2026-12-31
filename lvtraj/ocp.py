@@ -178,5 +178,5 @@ class NLP:
                                self.val(d["r"]) * SCALE_R, self.val(d["v"]) * SCALE_V,
                                self.val(d["m"]).ravel() * d["p"].mass_scale, self.val(ca.MX(d["b"])),
                                self.val(d["th"]).ravel())
-        return out, dict(iterations=st["iter_count"], max_violation=float(viol.max()), variables=w.numel(),
+        return out, dict(ipopt_options=opt, iterations=st["iter_count"], max_violation=float(viol.max()), variables=w.numel(),
                          constraints=g.numel())

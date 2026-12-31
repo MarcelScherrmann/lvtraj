@@ -4,6 +4,10 @@ Format: one section per version, newest first. Payload changes to the baseline a
 
 ## Unreleased
 
+- Every result folder holds the case as solved (`case.xml`), the full solution (`solution.npz`), and in `summary.json` the
+  version, commit, libraries, solver settings and a schema version (#17). New: `lvtraj report FOLDER` and `--warm FOLDER`.
+- `compare` checks the case again for each recovery mode. Before, a file set to `expendable` skipped the checks of the
+  return burns.
 - Duration bounds of all phases come from the new required section `phase_durations` (#1). It replaces
   `recovery/min_flip_s`. Results are unchanged.
 - New baseline, approved by the owner on 2026-12-31. Payload changes: example -2.4 / -4.7 / 0.0 kg, second site
