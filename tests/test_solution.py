@@ -124,9 +124,9 @@ def test_angle_of_attack(sol):
 
 
 def test_throttle_limits_between_mesh_points(sol):
-    for name, d in sol.phases.items():
+    for name, phase in sol.phases.items():
         lowest, highest = sol.mission.phase(name).throttle
-        for flown in ref.fly_intervals(sol.mission.np_rhs(name), d):
+        for flown in ref.fly_intervals(sol.mission.np_rhs(name), phase):
             assert flown.th.min() >= lowest - 1e-4 and flown.th.max() <= highest + 1e-4, name
 
 
