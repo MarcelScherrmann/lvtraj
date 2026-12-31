@@ -123,8 +123,11 @@ class NLP:
             db = b[:, 1:] - b[:, :-1]
             half = ca.DM(np.repeat(p.mesh, 2) / 2).T
             if p.rate_max:
-                dt = T * SCALE_T * half
-                self.con(p.name + ":rate", ca.sum1(db ** 2) - (p.rate_max * dt) ** 2, -np.inf, 0)
+                # angle between unit vectors p, q: tan(a/2) = |p - q| / |p + q|. Exact for any step; the small
+                # number keeps the square roots smooth at 0 and 180 deg and changes the angle by 0.001 deg at most.
+                diff, total = ca.sum1(db ** 2), ca.sum1((b[:, 1:] + b[:, :-1]) ** 2)
+                angle = 2 * ca.atan2(ca.sqrt(diff + 1e-10), ca.sqrt(total + 1e-10))
+                self.con(p.name + ":rate", angle ** 2 - (p.rate_max * T * SCALE_T * half) ** 2, -np.inf, 0)
             self.obj += smooth * ca.sum2(ca.sum1(db ** 2) / half)
         if p.throttle[1] > p.throttle[0]:
             self.obj += smooth * ca.sum2((th[1:] - th[:-1]) ** 2) * K

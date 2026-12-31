@@ -21,7 +21,9 @@ Format: one section per version, newest first. Payload changes to the baseline a
   (#9).
 - NLP mass scales come from the vehicle instead of fixed values, so the result no longer depends on vehicle size (#8).
   Example payload changes by at most 0.2 kg.
-- Equations and the example case are unchanged. Payload changes are given with the entries above.
+- The attitude rate limit bounds the angle between neighbouring axis directions, not the chord; before, rtls reached
+  10.18 deg/s at a limit of 10. Payload changes by at most 0.2 kg (#21).
+- Except for the attitude rate limit, equations are unchanged, and so is the example case. Payload changes are given with the entries above.
 
 ## 0.1.0
 

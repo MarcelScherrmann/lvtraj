@@ -101,13 +101,12 @@ def test_altitude_floor(sol):
 
 
 def test_attitude_rate(sol):
-    margin = 1.02        # the NLP bounds the chord instead of the angle; set to 1.001 when #21 is fixed
     for name, d in sol.phases.items():
         if name == "rise":
             continue
         limit = (sol.cfg.recovery if name in ref.RETURN else sol.cfg.ascent).max_attitude_rate_deg_s
         angle = np.degrees(2 * np.arcsin(np.linalg.norm(np.diff(d.b, axis=1), axis=0) / 2))
-        assert (angle / (np.diff(d.s) * d.T)).max() <= margin * limit, name
+        assert (angle / (np.diff(d.s) * d.T)).max() <= 1.001 * limit, name
         assert np.linalg.norm(d.b, axis=0) == pytest.approx(1, abs=1e-5), name
 
 

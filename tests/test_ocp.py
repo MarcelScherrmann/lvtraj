@@ -165,3 +165,31 @@ def test_unsolvable_problem_raises():
     landing_ends(P, d, d)
     with pytest.raises(SolveError, match="Infeasible_Problem_Detected"):
         P.solve(1e-8, 100)
+
+
+# ---------- attitude rate ----------
+def turn(angle_deg, rate_deg_s, k, t_min=1.0):
+    """Shortest time to rotate the axis by an angle at a rate limit, without thrust."""
+    P, a = NLP(), np.radians(angle_deg)
+    guess = line(20, ([0, 0, 0], [0, 0, -2e3]), ([0, 0, 0], [0, 0, -200]), (1e4, 1e4), UP, 0)
+    x = np.linspace(0, a, len(guess.s))
+    guess.b = np.array([np.sin(x), 0 * x, np.cos(x)])
+    phase = Phase("turn", flat_rhs(1e4, 1e15), uniform(k), 1e4, (t_min, 100), rate_max=np.radians(rate_deg_s),
+                  h_min=None)
+    d = P.add(phase, guess, smooth=1e-9)
+    P.con("start", ca.vertcat(d["r"][:, 0], d["v"][:, 0], d["m"][0] - 1, d["b"][:, 0] - ca.DM(UP)))
+    P.con("end", d["b"][[0, 1], -1] - ca.DM([np.sin(a), 0]))
+    P.obj += d["T"][0]
+    return P.solve(1e-9, 300)[0]["turn"]
+
+
+@pytest.mark.parametrize("k", [1, 2, 8])
+def test_attitude_rate_limits_the_angle(k):
+    """120 deg at 10 deg/s take 12 s on any mesh. Limiting the chord would allow 11.5 s on a single interval."""
+    assert turn(120, 10, k).T == pytest.approx(12, abs=1e-4)
+
+
+def test_attitude_rate_with_very_large_steps():
+    """When one step allows more than half a turn, the limit cannot bind, and the problem must still solve."""
+    x = turn(120, 50, 1, t_min=30)                       # 750 deg allowed per step
+    assert x.T == pytest.approx(30, abs=1e-4)
