@@ -63,6 +63,7 @@ ERRORS = {
     "J2 halved in both versions": ("models.py", "J2 = 1.08262982e-3", "J2 = 0.54131491e-3"),
     "G0 wrong in both versions": ("models.py", "G0 = 9.80665", "G0 = 10.0"),
     "J2 sign, NLP only": ("models.py", "j = 1.5 * J2", "j = -1.5 * J2"),
+    "rotation reversed in the south": ("models.py", "self.w = OMEGA * self.k", "self.w = OMEGA * self.k * np.sign(la)"),
     "no Coriolis, NLP only": ("models.py", "fict = -2 * ca.cross(w, v)", "fict = 0 * ca.cross(w, v)"),
     "Earth rotation halved": ("models.py", "OMEGA = 7.292115e-5", "OMEGA = 3.6460575e-5"),
     "US76 lapse rate": ("models.py", "-6.5, 0, 1, 2.8", "-6.5, 0, 1, 3.4"),
