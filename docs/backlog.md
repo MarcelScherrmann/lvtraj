@@ -5,8 +5,6 @@
 Confirmed against the code at 0.1.0 unless marked otherwise. Items with a GitHub issue number (`#n`) are agreed
 with the owner and to be worked on; the issue holds the plan.
 
-- [ ] **`config.with_mode` does not re-run `_check`**, so `compare` on a file set to `expendable` skips the burn
-      checks (confirmed: an expendable file with 20 entry engines loads and runs as rtls).
 - [ ] **`sweep` passes values as floats**, so integer inputs such as `stage1/engine_count` fail XSD validation
       (confirmed: `'9.0' is not a valid value`).
 - [ ] **Shared code between `models` and `verify`** (constants, `Frame`, `us76`, altitude formula, aero tables) is

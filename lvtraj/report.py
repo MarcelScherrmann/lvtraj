@@ -43,6 +43,7 @@ def iip(frame, r, v):
     return M.ecef_to_geodetic(np.array([c * X[0] + s * X[1], -s * X[0] + c * X[1], X[2]]))[:2]
 
 
+SUMMARY_SCHEMA_VERSION = 1
 COLS = ["phase", "t_s", "lat_deg", "lon_deg", "alt_m", "downrange_m", "speed_m_s", "fpa_deg", "mass_kg", "throttle",
         "axial_accel_g", "q_Pa", "mach", "alpha_deg", "q_alpha_Pa_deg", "heat_flux_W_m2", "pitch_deg",
         "iip_lat_deg", "iip_lon_deg"]
@@ -130,7 +131,7 @@ def summary(res, H):
                            end_speed_m_s=float(H[n]["speed_m_s"][-1])))
     J = H["s2_burn2"]                                           # starts at fairing jettison
     free_molecular = np.array([0.5 * M.us76(h)[0] for h in J["alt_m"]]) * J["speed_m_s"] ** 3
-    s = dict(case=c.name, mode=mis.mode, payload_kg=res.payload_kg, liftoff_mass_kg=float(ph["rise"].m[0]),
+    s = dict(schema_version=SUMMARY_SCHEMA_VERSION, provenance=res.provenance, case=c.name, mode=mis.mode, payload_kg=res.payload_kg, liftoff_mass_kg=float(ph["rise"].m[0]),
              meco=dict(time_s=float(H["ascent"]["t_s"][-1]), speed_m_s=float(H["ascent"]["speed_m_s"][-1]),
                        flight_path_deg=float(H["ascent"]["fpa_deg"][-1]),
                        altitude_km=float(H["ascent"]["alt_m"][-1] / 1e3)),
@@ -196,6 +197,7 @@ def plot(res, H, out):
 
 
 def write(res, out):
+    """Write summary, trajectory and plots. Returns the summary."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     H = histories(res)

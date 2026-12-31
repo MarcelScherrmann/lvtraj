@@ -168,9 +168,7 @@
    "_convert.el",
    "_convert.k",
    "_convert.n",
-   "_convert.v",
-   "load.e",
-   "with_mode.c"
+   "_convert.v"
   ]
  },
  "lvtraj/guess.py": {
@@ -783,8 +781,7 @@
    "test the code next to these tests, not an installed copy"
   ],
   "name": [
-   "solutions.get.e",
-   "solve.a"
+   "solutions.get.e"
   ]
  },
  "tests/reference.py": {

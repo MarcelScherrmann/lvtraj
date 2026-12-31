@@ -7,13 +7,15 @@ from conftest import ROOT
 
 ALLOWED_IMPORTS = {
     "__init__": set(),
-    "__main__": {"config", "guess", "ocp", "problem", "report"},
+    "__main__": {"config", "guess", "ocp", "problem", "report", "solution"},
     "config": set(),
     "guess": {"models", "ocp"},
     "models": set(),
     "ocp": set(),
-    "problem": {"guess", "models", "ocp", "verify"},
+    "problem": {"guess", "models", "ocp", "provenance", "verify"},
+    "provenance": {"__version__"},
     "report": {"models", "problem", "verify"},
+    "solution": {"config", "ocp", "problem"},
     "verify": {"models"},
 }
 SHARED_BY_BOTH_DYNAMICS = {"F", "G0", "J2", "MU", "OMEGA", "RE", "us76"}

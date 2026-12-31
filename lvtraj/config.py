@@ -1,7 +1,6 @@
 """XML case loading. The file is XSD-validated and cross-checked; anything missing or inconsistent raises."""
 from pathlib import Path
 from types import SimpleNamespace
-import copy
 from itertools import pairwise
 from lxml import etree
 
@@ -33,8 +32,18 @@ def _convert(el):
 
 
 def load(path, overrides=None):
-    """Load a case. `overrides` maps element paths ('stage1/dry_mass_kg') to values, applied before validation."""
-    tree = etree.parse(str(path), etree.XMLParser(resolve_entities=False, no_network=True))
+    """Load a case. `overrides` maps element paths ('stage1/dry_mass_kg') to values, applied before validation.
+
+    `source_xml` of the returned case is the text of the file with the overrides applied.
+    """
+    return _load(etree.parse(str(path), _parser()), path, overrides)
+
+
+def _parser():
+    return etree.XMLParser(resolve_entities=False, no_network=True)
+
+
+def _load(tree, path, overrides):
     root = tree.getroot()
     for key, value in (overrides or {}).items():
         hits = root.findall(key)
@@ -44,9 +53,10 @@ def load(path, overrides=None):
     schema = etree.XMLSchema(etree.parse(str(XSD)))
     if not schema.validate(tree):
         raise ConfigError(f"{path} is invalid:\n" + "\n".join(
-            f"  line {e.line}: {e.message}" for e in schema.error_log))
+            f"  line {error.line}: {error.message}" for error in schema.error_log))
     cfg = _convert(root)
     cfg.name = root.get("name")
+    cfg.source_xml = etree.tostring(tree, encoding="unicode") + "\n"
     _check(cfg)
     return cfg
 
@@ -89,6 +99,6 @@ def _check(c):
 
 
 def with_mode(cfg, mode):
-    c = copy.deepcopy(cfg)
-    c.recovery.mode = mode
-    return c
+    """The same case with another recovery mode. It is checked again, because some checks depend on the mode."""
+    tree = etree.ElementTree(etree.fromstring(cfg.source_xml, _parser()))
+    return _load(tree, cfg.name, {"recovery/mode": mode})

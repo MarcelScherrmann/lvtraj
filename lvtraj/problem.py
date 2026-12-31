@@ -8,7 +8,7 @@ import casadi as ca
 from . import models as M
 from .ocp import NLP, SCALE_R, SCALE_V, Phase, SolveError
 from .guess import Guess
-from . import verify
+from . import provenance, verify
 
 ASCENT = ["rise", "ascent", "s2_coast", "s2_burn1", "s2_burn2"]
 RETURN = ["flip", "boostback", "coast", "entry", "aero", "landing"]
@@ -34,6 +34,7 @@ class Result:
     stats: dict
     mission: object
     peaks: dict                      # {phase: {path quantity: peak}}, along the re-integrated trajectory
+    provenance: dict
 
 
 class Mission:
@@ -55,7 +56,8 @@ class Mission:
         self.pad = (self.fr.to_enu(r.pad_latitude_deg, r.pad_longitude_deg, r.pad_altitude_m)
                     if self.mode == "rtls" else None)
         self._rhs = {}
-        self.mesh = {n: np.full(k, 1 / k) for n in ASCENT + self.back
+        self.phase_names = ASCENT + self.back
+        self.mesh = {n: np.full(k, 1 / k) for n in self.phase_names
                      for k in [max(3, int(round(_K[n] * cfg.numerics.mesh_scale)))]}
 
     # ---- physics per phase ----
@@ -247,7 +249,7 @@ class Mission:
 
     def solve(self, warm=None):
         """warm: Result of a neighbouring case with the same recovery mode."""
-        c, names = self.c, ASCENT + self.back
+        c, names = self.c, self.phase_names
         self.log(f"{c.name} [{self.mode}]")
         if warm is not None:
             if warm.cfg.recovery.mode != self.mode:
@@ -288,4 +290,4 @@ class Mission:
         self.log(f"  mesh error {worst:.2f} m, path limits exceeded by up to {100 * worst_excess:.2f} %")
         phase_peaks = {n: {quantity: float(p.max()) for quantity, p in peaks[n].items()} for n in peaks}
         self._check_aero_tables(phase_peaks)
-        return Result(c, sol, pay, st, self, phase_peaks)
+        return Result(c, sol, pay, st, self, phase_peaks, provenance.collect())
