@@ -10,6 +10,7 @@ import argparse
 import json
 import shlex
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +31,7 @@ SENSITIVITY_TOLERANCE_KG = 3.0
 def overrides_in_command(command):
     """The `--set PATH=VALUE` options of a recorded lvtraj command as {path: value}."""
     arguments = shlex.split(command)
-    assignments = [value for option, value in zip(arguments, arguments[1:]) if option == "--set"]
+    assignments = [value for option, value in pairwise(arguments) if option == "--set"]
     return dict(assignment.rsplit("=", 1) for assignment in assignments)
 
 
