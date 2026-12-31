@@ -3,7 +3,7 @@ import casadi as ca
 import numpy as np
 import pytest
 from scipy.optimize import brentq, fsolve
-from lvtraj.ocp import NLP, Phase, PhaseData, SCALE_R, SCALE_V, SolveError
+from lvtraj.ocp import NLP, PathLimit, Phase, PhaseData, SCALE_R, SCALE_V, SolveError
 
 G, G0 = 9.81, 9.80665
 
@@ -148,7 +148,7 @@ def test_value_of_active_limit():
     L, T = 3.0, 50.0
     P = NLP()
     d = P.add(Phase("up", flat_rhs(6 * G0 * 1e4, 1e15), uniform(8), 1e4, (T, T), throttle=(0, 1), b_fixed=UP,
-                    limits=(("accel", "axial_accel_g", L),)),
+                    limits=(PathLimit("accel", "ax", L * G0),)),
               line(T, ([0, 0, 0], [0, 0, 3e4]), ([0, 0, 0], [0, 0, 900]), (1e4, 1e4), UP, 0.4), smooth=0)
     P.con("start", ca.vertcat(d["r"][:, 0], d["v"][:, 0], d["m"][0] - 1))
     P.obj -= d["v"][2, -1]
@@ -193,9 +193,3 @@ def test_attitude_rate_with_very_large_steps():
     """When one step allows more than half a turn, the limit cannot bind, and the problem must still solve."""
     x = turn(120, 50, 1, t_min=30)                       # 750 deg allowed per step
     assert x.T == pytest.approx(30, abs=1e-4)
-
-
-def test_heat_flux_limit_without_its_factor_fails():
-    """A factor of zero would switch the limit off without a word."""
-    with pytest.raises(ValueError, match="no heat_k"):
-        Phase("entry", None, uniform(3), 1e4, (5, 80), limits=(("heat", "heat_flux_W_m2", 6e4),))

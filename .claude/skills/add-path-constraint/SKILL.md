@@ -23,10 +23,9 @@ per-phase constraints.
 1. `lvtraj/vehicle.xsd`: add the name to the `quantity` enumeration of `limit`, with its unit in the name.
 2. `lvtraj/models.py`, `rhs`: output the quantity, or the pieces it needs, in both the output and the name list of
    the `ca.Function`, smooth in the decision variables.
-3. `lvtraj/ocp.py`, `NLP.add`: add a branch in the `for lid, quantity, val in p.limits` loop. The constraint must be
-   scaled to order 1 and named `f"{p.name}:limit:{lid}"`, with bounds `(low, 1)`.
-4. `lvtraj/problem.py`, `Mission._run`: add the factor to `sq` if the constraint is not linear in the limit. If a
-   phase needs per-phase data (as `heat_k`), set it in `Mission.phase`.
+3. `lvtraj/limits.py`, `CONSTRAINTS`: which output, its scale to order 1, and the power if the constraint is not linear in
+   the limit. `test_phases.py` fails when the schema and this table differ.
+4. Data that differs per phase (as the nose radius): a field of `phases.FlightPhase`.
 5. `lvtraj/verify.py`, `path_quantities`: add the quantity under its XML name, computed with the numpy physics, not the
    CasADi expression. Mesh refinement, `summary` (peak along the trajectory, active above 0.995 x limit) and
    `unconstrained_peaks` then use it. `lvtraj/report.py`: add a column to `COLS` and `histories`, and
@@ -50,18 +49,17 @@ the payload value is positive and plausible, and no phase was left unconstrained
 None exists yet, and the design is not agreed (`docs/backlog.md`). Present both options to the owner and record the
 choice in `docs/decisions/`.
 
-**A. Quadrature, no new state.** In `Mission.build`, sum the flux over the columns with the transcription's own
+**A. Quadrature, no new state.** In `conditions.py`, sum the flux over the columns with the transcription's own
 Simpson weights: `Q = sum_p T_p SCALE_T sum_k mesh_k / 6 (qdot_0 + 4 qdot_m + qdot_1)`, with `qdot` from
-`d[n]["o"]["rho"]`, `["V"]` and `Phase.heat_k`. Constrain `Q / L <= 1`, linear in `L` (factor 1 in `Mission._run`),
+the `heat_flux` output. Constrain `Q / L <= 1`, linear in `L` (power 1),
 named `...:limit:<id>` so that `NLP.solve` prices it. No change to states, guess, links or `verify`. The quantity must
-be kept out of the `NLP.add` loop, which raises `ValueError` for quantities it does not know (`Mission.phase` forwards
-every limit naming the phase).
+be kept out of `limits.path_limits`.
 
 **B. Extra state `Q' = qdot`.** Larger change. The 7-state layout is hard-coded in: `ocp.NLP.add` (`x`, `sc`, the
 `repmat(..., 7, 1)`), `ocp.PhaseData` and `resample`, the `PhaseData` construction in `NLP.solve`, `models.rhs`
-(`dx`), `verify.make_rhs` (would need `heat_k`), `verify.node` and `interval_errors` (error metric covers r and v
+(`dx`), `verify.make_rhs` (would need the heat factor), `verify.node` and `interval_errors` (error metric covers r and v
 only), `guess.fly`, `Guess.ascent` and `Guess.back` (`cut`, kinematic landing), `report.open_loop` (index arithmetic
-on `y`), warm starts from older results, plus links in `Mission.build` (`Q = 0` at the first listed phase, continuous
+on `y`), warm starts from older results, plus links in `conditions.py` (`Q = 0` at the first listed phase, continuous
 across phases, `Q_end / L <= 1`). Needs a state scale (no documented value; estimate from baseline flux and
 durations, unverified).
 
