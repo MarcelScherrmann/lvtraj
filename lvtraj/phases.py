@@ -1,7 +1,8 @@
 """The flight phases: the one place that says how the vehicle flies in each of them."""
 from dataclasses import dataclass
-from types import SimpleNamespace
 from typing import Any
+
+from .case import AeroTable, Case, Duration, Engine, ReturnBurn
 
 ALL_MODES = ("expendable", "downrange", "rtls")
 RECOVERY_MODES = ("downrange", "rtls")
@@ -17,9 +18,9 @@ class FlightPhase:
     """
     name: str
     vehicle: str
-    engine: SimpleNamespace
+    engine: Engine
     engines_running: int
-    aero: SimpleNamespace
+    aero: AeroTable
     duration_s: tuple[float, float]
     intervals: int
     nose_radius_m: float
@@ -33,15 +34,15 @@ class FlightPhase:
     modes: tuple[str, ...] = ALL_MODES
 
     @property
-    def is_return(self):
+    def is_return(self) -> bool:
         return self.vehicle == "stage1"
 
 
-def _bounds_s(durations):
-    return durations.min_duration_s, durations.max_duration_s
+def _bounds_s(duration: Duration) -> tuple[float, float]:
+    return duration.min_duration_s, duration.max_duration_s
 
 
-def all_phases(case):
+def all_phases(case: Case) -> list[FlightPhase]:
     """Every phase in the order of flight, whether or not the recovery mode of the case flies it."""
     stage1, stage2, ascent, recovery = case.stage1, case.stage2, case.ascent, case.recovery
     durations, nose = case.phase_durations, case.path_constraints
@@ -58,7 +59,7 @@ def all_phases(case):
                                       min_altitude_m=recovery.pad_altitude_m if recovery.mode == "rtls" else 0.0)
     engines_first: dict[str, Any] = dict(engines_first=True, max_alpha_deg=recovery.max_alpha_deg)
 
-    def return_burn(burn, modes=RECOVERY_MODES) -> dict[str, Any]:
+    def return_burn(burn: ReturnBurn, modes=RECOVERY_MODES) -> dict[str, Any]:
         return dict(returning, engines_running=burn.engines, drag_factor=burn.drag_factor, duration_s=_bounds_s(burn),
                     throttle=(stage1.engine.throttle_min, burn.throttle_max), modes=modes)
 
@@ -82,6 +83,6 @@ def all_phases(case):
     ]
 
 
-def flown_phases(case):
+def flown_phases(case: Case) -> dict[str, FlightPhase]:
     """The phases that the recovery mode of the case flies, by name, in the order of flight."""
     return {phase.name: phase for phase in all_phases(case) if case.recovery.mode in phase.modes}

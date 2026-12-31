@@ -1,6 +1,7 @@
 """How the path limits of the case file are written as constraints. The formulas are those of `models.rhs`."""
 import numpy as np
 
+from .case import Case
 from .models import G0
 from .ocp import PathLimit
 
@@ -12,7 +13,7 @@ CONSTRAINTS = {
 }
 
 
-def path_limits(case, phase_name):
+def path_limits(case: Case, phase_name: str) -> tuple[PathLimit, ...]:
     """The limits of a phase. q-alpha is limited as a square, which is smooth at zero angle of attack."""
     return tuple(PathLimit(name=limit.id, **CONSTRAINTS[limit.quantity](limit.value))
                  for limit in case.path_constraints.limits if phase_name in limit.phases)

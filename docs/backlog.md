@@ -5,8 +5,6 @@
 Confirmed against the code at 0.1.0 unless marked otherwise. Items with a GitHub issue number (`#n`) are agreed
 with the owner and to be worked on; the issue holds the plan.
 
-- [ ] **`sweep` passes values as floats**, so integer inputs such as `stage1/engine_count` fail XSD validation
-      (confirmed: `'9.0' is not a valid value`).
 - [ ] **Shared code between `models` and `verify`** (constants, `Frame`, `us76`, altitude formula, aero tables) is
       not cross-checked.
 - [ ] **`axial_accel_g` limit is two-sided** (#3) in `limits.py` (-L <= a <= L), but the comments in `vehicle.xsd` and the

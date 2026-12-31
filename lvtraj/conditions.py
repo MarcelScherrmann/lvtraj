@@ -5,6 +5,8 @@ import casadi as ca
 import numpy as np
 
 from . import models
+from .case import Case
+from .masses import MassBudget
 from .ocp import NLP, SCALE_R, SCALE_V
 
 RISE_SCALE_M = 1e3
@@ -15,7 +17,7 @@ LANDING_SCALE_M_S = 1e2
 class MissionConditions:
     """Adds the conditions of a case to an NLP that holds some or all of its phases."""
 
-    def __init__(self, case, frame, masses, landing_pad_m):
+    def __init__(self, case: Case, frame: models.Frame, masses: MassBudget, landing_pad_m: np.ndarray | None):
         """`landing_pad_m` is None when the stage may land anywhere at sea level."""
         self.case, self.frame, self.masses, self.landing_pad_m = case, frame, masses, landing_pad_m
         self.nlp = NLP()

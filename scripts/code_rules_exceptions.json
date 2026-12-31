@@ -164,11 +164,7 @@
    "_check.need.ok",
    "_check.p",
    "_check.q",
-   "_check.r",
-   "_convert.el",
-   "_convert.k",
-   "_convert.n",
-   "_convert.v"
+   "_check.r"
   ]
  },
  "lvtraj/guess.py": {

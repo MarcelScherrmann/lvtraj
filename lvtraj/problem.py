@@ -1,11 +1,13 @@
 """Mission definition: phase table, branch links, objective, staged solution and mesh refinement."""
 from dataclasses import dataclass
 import time
+import casadi as ca
 import numpy as np
 from . import models as M
+from .case import Case
 from .conditions import MissionConditions
 from .masses import MassBudget
-from .ocp import Phase, SolveError
+from .ocp import Phase, PhaseData, SolveError
 from .guess import Guess
 from .limits import path_limits
 from .phases import flown_phases
@@ -14,17 +16,17 @@ from . import provenance, verify
 
 @dataclass
 class Result:
-    cfg: object
-    phases: dict
+    cfg: Case
+    phases: dict[str, PhaseData]
     payload_kg: float
     stats: dict
-    mission: object
+    mission: "Mission"
     peaks: dict                      # {phase: {path quantity: peak}}, along the re-integrated trajectory
     provenance: dict
 
 
 class Mission:
-    def __init__(self, cfg, log=print):
+    def __init__(self, cfg: Case, log=print):
         self.c, self.log = cfg, log
         self.fr = M.Frame(cfg.launch_site)
         self.mode = cfg.recovery.mode
@@ -35,7 +37,7 @@ class Mission:
         self.masses = MassBudget.of_case(cfg)
         self.pad = (self.fr.to_enu(r.pad_latitude_deg, r.pad_longitude_deg, r.pad_altitude_m)
                     if self.mode == "rtls" else None)
-        self._rhs = {}
+        self._rhs: dict[str, ca.Function] = {}
         self.phase_names = list(self.flight)
         self.mesh = {name: np.full(count, 1 / count) for name, phase in self.flight.items()
                      for count in [max(3, int(round(phase.intervals * cfg.numerics.mesh_scale)))]}
@@ -143,7 +145,7 @@ class Mission:
             parts = np.maximum(parts, for_limits).astype(int)
             self.mesh[n] = np.concatenate([np.full(p, w / p) for w, p in zip(self.mesh[n], parts, strict=True)])
 
-    def solve(self, warm=None):
+    def solve(self, warm: Result | None = None) -> Result:
         """warm: Result of a neighbouring case with the same recovery mode."""
         c, names = self.c, self.phase_names
         self.log(f"{c.name} [{self.mode}]")

@@ -1,67 +1,78 @@
 """XML case loading. The file is XSD-validated and cross-checked; anything missing or inconsistent raises."""
-from pathlib import Path
-from types import SimpleNamespace
+from collections.abc import Mapping
+from dataclasses import is_dataclass
 from itertools import pairwise
+from pathlib import Path
+from typing import Any, get_type_hints
+
 from lxml import etree
 
+from .case import Case, Limit, PathConstraints
+
 XSD = Path(__file__).with_name("vehicle.xsd")
-_INT = {"engines", "engine_count", "ipopt_max_iter", "max_refinements"}
+NUMBER_LIST = tuple[float, ...]
 
 
 class ConfigError(ValueError):
     pass
 
 
-def _convert(el):
-    if el.tag == "path_constraints":
-        out = SimpleNamespace(limits=[SimpleNamespace(id=k.get("id"), quantity=k.get("quantity"),
-                                                      phases=k.get("phases").split(), value=float(k.text))
-                                      for k in el.findall("limit")])
-        for n in ("ascent_nose_radius_m", "return_nose_radius_m"):
-            setattr(out, n, float(el.find(n).text))
-        return out
-    kids = [k for k in el if isinstance(k.tag, str)]
-    if kids:
-        return SimpleNamespace(**{k.tag: _convert(k) for k in kids})
-    text = el.text.strip()
-    if el.tag == "mode":
-        return text
-    if el.tag in ("mach", "ca"):
-        return [float(v) for v in text.split()]
-    return int(text) if el.tag in _INT else float(text)
+def _limit(element):
+    return Limit(id=element.get("id"), quantity=element.get("quantity"), phases=tuple(element.get("phases").split()),
+                 value=float(element.text))
 
 
-def load(path, overrides=None):
-    """Load a case. `overrides` maps element paths ('stage1/dry_mass_kg') to values, applied before validation.
+def _convert(element, target: Any) -> Any:
+    """The element as `target`: a number, text, a list of numbers, or a dataclass with the names of its children."""
+    if not is_dataclass(target):
+        text = element.text.strip()
+        return tuple(float(number) for number in text.split()) if target == NUMBER_LIST else target(text)
+    values = {name: _convert(element.find(name), field_type) for name, field_type in get_type_hints(target).items()
+              if name != "limits"}
+    if target is PathConstraints:
+        values["limits"] = tuple(_limit(child) for child in element.findall("limit"))
+    return target(**values)
 
-    `source_xml` of the returned case is the text of the file with the overrides applied.
-    """
-    return _load(etree.parse(str(path), _parser()), path, overrides)
+
+def _override_text(value) -> str:
+    """Whole numbers without a decimal point, because the schema does not accept 3.0 for a count."""
+    return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
+
+
+def load(path, overrides: Mapping[str, Any] | None = None) -> Case:
+    """Load a case. `overrides` maps element paths ('stage1/dry_mass_kg') to values, applied before validation."""
+    return _load(etree.parse(str(path), _parser()), path, overrides or {})
+
+
+def with_mode(case: Case, mode: str) -> Case:
+    """The same case with another recovery mode. It is checked again, because some checks depend on the mode."""
+    tree = etree.ElementTree(etree.fromstring(case.source_xml, _parser()))
+    return _load(tree, case.name, {"recovery/mode": mode})
 
 
 def _parser():
     return etree.XMLParser(resolve_entities=False, no_network=True)
 
 
-def _load(tree, path, overrides):
+def _load(tree, path, overrides: Mapping[str, Any]) -> Case:
     root = tree.getroot()
-    for key, value in (overrides or {}).items():
+    for key, value in overrides.items():
         hits = root.findall(key)
         if len(hits) != 1:
             raise ConfigError(f"override '{key}' matches {len(hits)} elements, expected exactly 1")
-        hits[0].text = str(value)
+        hits[0].text = _override_text(value)
     schema = etree.XMLSchema(etree.parse(str(XSD)))
     if not schema.validate(tree):
         raise ConfigError(f"{path} is invalid:\n" + "\n".join(
             f"  line {error.line}: {error.message}" for error in schema.error_log))
-    cfg = _convert(root)
-    cfg.name = root.get("name")
-    cfg.source_xml = etree.tostring(tree, encoding="unicode") + "\n"
-    _check(cfg)
-    return cfg
+    sections = {name: _convert(root.find(name), section) for name, section in get_type_hints(Case).items()
+                if is_dataclass(section)}
+    case = Case(name=root.get("name"), source_xml=etree.tostring(tree, encoding="unicode") + "\n", **sections)
+    _check(case)
+    return case
 
 
-def _check(c):
+def _check(c: Case):
     def need(ok, msg):
         if not ok:
             raise ConfigError(msg)
@@ -96,9 +107,3 @@ def _check(c):
             need(b.max_duration_s > b.min_duration_s, f"{n}: max_duration_s <= min_duration_s")
             need(b.throttle_max > c.stage1.engine.throttle_min, f"{n}: throttle_max <= engine throttle_min")
         need(r.max_landing_tilt_deg < 90, "landing tilt must be below 90 deg")
-
-
-def with_mode(cfg, mode):
-    """The same case with another recovery mode. It is checked again, because some checks depend on the mode."""
-    tree = etree.ElementTree(etree.fromstring(cfg.source_xml, _parser()))
-    return _load(tree, cfg.name, {"recovery/mode": mode})

@@ -28,6 +28,7 @@ jettison is between the two S2 burns.
 | `models.py` | constants, US76, splines, frame, CasADi dynamics | `rhs`, `Frame`, `us76` | import from `verify` |
 | `ocp.py` | generic multi-phase transcription, path limits, IPOPT | `NLP.add`, `NLP.solve` | know mission names |
 | `guess.py` | simulated starting guess (numpy physics via `Mission.np_rhs`) | `Guess.ascent`, `Guess.back` | influence the optimum other than by choosing a local one |
+| `case.py` | the typed case, one field per XML element | `Case` | |
 | `phases.py` | how the vehicle flies in each phase: engines, tables, bounds, limits, mesh | `all_phases` | |
 | `masses.py`, `limits.py` | staging masses and solver scales; path limits as constraints | `MassBudget`, `path_limits` | |
 | `conditions.py` | links, boundary conditions, objective | `MissionConditions` | |
@@ -64,7 +65,7 @@ mass estimate, kick grid) are **hard-coded** in `guess.py`. They only select the
 1. Element in `vehicle.xsd`, unit in the name, mandatory (no default).
 2. Add it to `configs/generic_rtls.xml` with an invented value.
 3. Cross-checks in `config._check` if it depends on other inputs.
-4. Integer: add the **tag name** to `config._INT` (keyed by tag, not path: a tag listed there is integer everywhere).
+4. A field of the same name in `case.py`; its type decides the conversion. `test_config.py` fails when one is missing.
 5. Document it in the README input table if user-facing.
 
 **New path-constraint quantity**: use the `add-path-constraint` skill (`.claude/skills/add-path-constraint/SKILL.md`).

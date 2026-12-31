@@ -106,9 +106,7 @@ def test_constraint_price_matches_finite_difference(solutions, limit, value):
 def test_iip_matches_integration():
     fr = M.Frame(config.load(CASE).launch_site)
     r, v = np.array([5e4, 2e4, 7e4]), np.array([900.0, 500.0, 400.0])
-    aero = config.load(CASE).stage1.aero_ascent
-    f = verify.make_rhs(fr, None, 0, aero, 0.0)
-    aero.cn_alpha_per_rad = 0.0
+    aero = config.load(CASE, {"stage1/aero_ascent/cn_alpha_per_rad": 0}).stage1.aero_ascent
     f = verify.make_rhs(fr, None, 0, aero, 0.0)
     from scipy.integrate import solve_ivp
     ev = lambda t, y: fr.to_geodetic(y[:3])[2]

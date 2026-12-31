@@ -29,7 +29,7 @@ class SolutionFileError(ValueError):
     pass
 
 
-def save(result, folder):
+def save(result: Result, folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     metadata = {"format_version": FORMAT_VERSION, "phases": list(result.phases), "payload_kg": result.payload_kg,
@@ -39,7 +39,7 @@ def save(result, folder):
     np.savez_compressed(folder / SOLUTION_FILE, metadata=json.dumps(metadata), **arrays)
 
 
-def load(folder):
+def load(folder) -> Result:
     """The Result that was saved in a result folder."""
     folder = Path(folder)
     for file in (CASE_FILE, SOLUTION_FILE):
