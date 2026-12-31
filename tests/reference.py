@@ -107,6 +107,12 @@ def path_quantity(cfg, name, d, quantity):
     raise ValueError(quantity)
 
 
+def angle_of_attack_deg(d):
+    """Angle between body axis and velocity line, for flight in either direction."""
+    cos = np.abs((d.v * d.b).sum(axis=0)) / np.linalg.norm(d.v, axis=0)
+    return np.degrees(np.arccos(np.minimum(cos, 1)))
+
+
 def fly_intervals(rhs, d, samples=41):
     """Each interval of a phase, integrated from its first node with the control polynomial, as densely sampled data."""
     x = np.linspace(0, 1, samples)

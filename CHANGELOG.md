@@ -4,6 +4,7 @@ Format: one section per version, newest first. Payload changes to the baseline a
 
 ## Unreleased
 
+- The angle of attack limit is checked between mesh points as well, like the path limits (#34). It was exceeded by up to 8 %.
 - Path limits are checked between mesh points too (#29). The mesh is refined where a limit is exceeded by more than the new
   required input `numerics/limit_tol_percent`, and the run fails if that does not help. Reported peaks are now taken
   along the trajectory. Example payloads change by at most 0.3 kg; q-alpha exceeded its limit by up to 11.6 % before.

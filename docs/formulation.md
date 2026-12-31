@@ -162,7 +162,7 @@ constraint). For `axial_accel_g` the sum includes the lower bound.
   re-normalised). Error = `max(abs(dr), 10 s * abs(dv))` against the next node.
 - `verify.interval_peaks`: peak of every path quantity at 21 points of each interval integrated in the same way.
 - `Mission._refine`: intervals above `mesh_tol_m` are split into `clip(ceil((e / 0.3 tol)^0.2), 2, 4)` parts, and
-  intervals where a path limit is exceeded by more than `limit_tol_percent` into `clip(ceil((excess / 0.3 tol)^0.5), 2, 4)`
+  intervals where a path or angle of attack limit is exceeded by more than `limit_tol_percent` into `clip(ceil((excess / 0.3 tol)^0.5), 2, 4)`
   parts; the larger number counts. Re-solve warm. After `max_refinements` the run fails. The two
   density models differ by up to 0.07 % where limits are active, so a `limit_tol_percent` near that cannot be reached.
 - `report.open_loop`: fly all controls from lift-off with `verify.make_rhs`, no corrections, staging and fairing

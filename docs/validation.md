@@ -137,7 +137,7 @@ temporary XML (pytest `tmp_path`). Do not add case files to `configs/` without t
   interpolation. An error there passes every check.
 - Aero tables, `drag_factor` 0.3 for retropropulsion and all vehicle data are invented.
 - Heat flux is a cold-wall stagnation-point estimate; no base, plume or integrated heat load.
-- Angle of attack, altitude, attitude rate and throttle limits between collocation points (path limits are checked there, these are not).
+- Altitude, attitude rate and throttle limits between collocation points (path and angle of attack limits are checked there, these are not).
 - Global optimality: only two guess variations are checked, no multi-start.
 - Atmosphere above 478 km: NLP and `us76` differ by up to 14 % (see [formulation](formulation.md#atmosphere-modelsus76-modelsln_rho-modelsln_p-modelssound)).
 - Southbound launches (`Guess.ascent` always guesses northbound).
