@@ -12,9 +12,10 @@ ALLOWED_IMPORTS = {
     "guess": {"models", "ocp"},
     "models": set(),
     "ocp": set(),
-    "problem": {"guess", "models", "ocp", "provenance", "verify"},
+    "phases": set(),
+    "problem": {"guess", "models", "ocp", "phases", "provenance", "verify"},
     "provenance": {"__version__"},
-    "report": {"models", "problem", "verify"},
+    "report": {"models", "verify"},
     "solution": {"config", "ocp", "problem"},
     "verify": {"models"},
 }

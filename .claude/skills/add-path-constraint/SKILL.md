@@ -26,7 +26,7 @@ per-phase constraints.
 3. `lvtraj/ocp.py`, `NLP.add`: add a branch in the `for lid, quantity, val in p.limits` loop. The constraint must be
    scaled to order 1 and named `f"{p.name}:limit:{lid}"`, with bounds `(low, 1)`.
 4. `lvtraj/problem.py`, `Mission._run`: add the factor to `sq` if the constraint is not linear in the limit. If a
-   phase needs per-phase data (as `heat_k`), set it in `Mission.phase`.
+   phase needs per-phase data (as `heat_k`), add it to `phases.FlightPhase` and pass it on in `Mission.phase`.
 5. `lvtraj/verify.py`, `path_quantities`: add the quantity under its XML name, computed with the numpy physics, not the
    CasADi expression. Mesh refinement, `summary` (peak along the trajectory, active above 0.995 x limit) and
    `unconstrained_peaks` then use it. `lvtraj/report.py`: add a column to `COLS` and `histories`, and
