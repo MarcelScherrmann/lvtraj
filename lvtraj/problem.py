@@ -1,16 +1,14 @@
 """Mission definition: phase table, branch links, objective, staged solution and mesh refinement."""
 from dataclasses import dataclass
-from itertools import pairwise
 import time
 import numpy as np
-import casadi as ca
 from . import models as M
-from .ocp import NLP, SCALE_R, SCALE_V, Phase, SolveError
+from .conditions import MissionConditions
+from .masses import MassBudget
+from .ocp import Phase, SolveError
 from .guess import Guess
 from .phases import flown_phases
 from . import provenance, verify
-
-LANDING_R, LANDING_V = 1e3, 1e2                  # m, m/s: touchdown needs tighter scaling than the flight
 
 
 @dataclass
@@ -32,16 +30,8 @@ class Mission:
         self.flight = flown_phases(cfg)
         self.ascent = [name for name, phase in self.flight.items() if not phase.is_return]
         self.back = [name for name, phase in self.flight.items() if phase.is_return]
-        s1, s2, r = cfg.stage1, cfg.stage2, cfg.recovery
-        rec = self.mode != "expendable"
-        self.s1_dry = s1.dry_mass_kg + (r.recovery_hardware_kg if rec else 0)
-        self.s1_end = self.s1_dry + s1.residual_kg + (r.landing_reserve_kg if rec else 0)
-        self.s2_wet = s2.dry_mass_kg + s2.propellant_kg + s2.fairing_mass_kg
-        # NLP scales [kg], taken from the vehicle: a scaled mass is of order 1 for any vehicle size
-        self.scale_stack = self.s1_dry + s1.propellant_kg + self.s2_wet
-        self.scale_s2 = self.s2_wet
-        self.scale_s1 = self.s1_end
-        self.scale_payload = 0.1 * self.s2_wet                   # also scales the objective
+        r = cfg.recovery
+        self.masses = MassBudget.of_case(cfg)
         self.pad = (self.fr.to_enu(r.pad_latitude_deg, r.pad_longitude_deg, r.pad_altitude_m)
                     if self.mode == "rtls" else None)
         self._rhs = {}
@@ -61,90 +51,35 @@ class Mission:
         flight, limits = self.flight[name], self.c.path_constraints.limits
         if name not in self._rhs:
             self._rhs[name] = M.rhs(self.fr, *self._model(name))
-        mass_scale = {"stack": self.scale_stack, "stage2": self.scale_s2, "stage1": self.scale_s1}[flight.vehicle]
         rate_deg_s = flight.max_attitude_rate_deg_s
-        return Phase(name=name, rhs=self._rhs[name], mesh=self.mesh[name], mass_scale=mass_scale, T=flight.duration_s,
+        return Phase(name=name, rhs=self._rhs[name], mesh=self.mesh[name],
+                     mass_scale=self.masses.scales_kg[flight.vehicle], T=flight.duration_s,
                      throttle=flight.throttle, b_fixed=np.array([0, 0, 1.0]) if flight.vertical else None,
                      alpha_max_deg=flight.max_alpha_deg, aft=flight.engines_first,
                      limits=tuple((limit.id, limit.quantity, limit.value) for limit in limits if name in limit.phases),
                      heat_k=M.SUTTON_GRAVES / np.sqrt(flight.nose_radius_m),
                      rate_max=None if rate_deg_s is None else rate_deg_s * (np.pi / 180), h_min=flight.min_altitude_m)
 
-    # ---- NLP assembly ----
-    def build(self, guess, names, payload0, fixed_meco=None, fixed_sep=None):
-        c, fr = self.c, self.fr
-        P = NLP()
-        d = {n: P.add(self.phase(n), guess[n]) for n in names}
-        # end values of a phase in SI units; j = 0 or -1
-        pos = lambda n, j: d[n]["r"][:, j] * SCALE_R
-        vel = lambda n, j: d[n]["v"][:, j] * SCALE_V
-        axis = lambda n, j: d[n]["b"][:, j]
-        mass = lambda n, j: d[n]["m"][j] * d[n]["p"].mass_scale
+    def build(self, guess, names, payload_guess_kg, fixed_meco=None, fixed_sep=None):
+        """The NLP of the given phases: the ascent, the return, or both.
 
-        def link(a, b):
-            P.con(f"link {a}>{b} r", pos(a, -1) - pos(b, 0), scale=SCALE_R)
-            P.con(f"link {a}>{b} v", vel(a, -1) - vel(b, 0), scale=SCALE_V)
-            P.con(f"link {a}>{b} b", axis(a, -1) - axis(b, 0))
-        if "rise" in d:
-            pay = P.var("payload", (1, 1), (0, np.inf), payload0 / self.scale_payload) * self.scale_payload
-            stack2 = self.s2_wet + pay
-            P.con("pad position", pos("rise", 0), scale=SCALE_R)
-            P.con("pad velocity", vel("rise", 0), scale=SCALE_V)
-            P.con("lift-off mass", mass("rise", 0) - (self.s1_dry + c.stage1.propellant_kg + stack2),
-                  scale=self.scale_stack)
-            P.con("vertical rise", pos("rise", -1)[2] - c.ascent.vertical_rise_m, scale=1e3)
-            link("rise", "ascent")
-            P.con("mass rise>ascent", mass("rise", -1) - mass("ascent", 0), scale=self.scale_stack)
-            link("ascent", "s2_coast"), link("s2_coast", "s2_burn1"), link("s2_burn1", "s2_burn2")
-            P.con("mass s2", ca.vertcat(mass("s2_coast", 0) - stack2, mass("s2_burn1", 0) - mass("s2_coast", -1),
-                                        mass("s2_burn2", 0) - mass("s2_burn1", -1) + c.stage2.fairing_mass_kg),
-                  scale=self.scale_s2)
-            o = d["s2_burn1"]["o"]
-            P.con("fairing heat flux", 0.5 * o["rho"][-1] * o["V"][-1] ** 3 / c.ascent.fairing_heat_flux_W_m2,
-                  -np.inf, 1)
-            P.con("s2 residual", mass("s2_burn2", -1) - (c.stage2.dry_mass_kg + c.stage2.residual_kg + pay),
-                  0, np.inf, scale=self.scale_s2)
-            # insertion at perigee (any point for a circular orbit)
-            R = pos("s2_burn2", -1) + fr.R0
-            v = vel("s2_burn2", -1) + ca.cross(ca.DM(fr.w), R)
-            rp, ra = M.RE + c.orbit.perigee_km * 1e3, M.RE + c.orbit.apogee_km * 1e3
-            vp = np.sqrt(M.MU * (2 / rp - 2 / (rp + ra)))
-            H = ca.cross(R, v)
-            P.con("insertion radius", ca.sqrt(ca.dot(R, R)) - rp, scale=SCALE_R)
-            P.con("insertion speed", ca.sqrt(ca.dot(v, v)) - vp, scale=SCALE_V)
-            P.con("insertion flight path", ca.dot(R, v), scale=rp * SCALE_V)
-            P.con("inclination", ca.dot(H, fr.k) / ca.sqrt(ca.dot(H, H)) - np.cos(np.radians(c.orbit.inclination_deg)))
-            s1_sep = mass("ascent", -1) - stack2
-            if fixed_meco is not None:
-                P.con("fixed MECO", s1_sep - fixed_meco, scale=self.scale_s1)
-            elif not self.back:
-                P.con("s1 residual", s1_sep - self.s1_end, 0, np.inf, scale=self.scale_s1)
-            P.obj -= pay / self.scale_payload
-        if "flip" in d:
-            seq = [n for n in self.back]
-            if "ascent" in d:
-                link("ascent", "flip")
-                P.con("mass s1", mass("flip", 0) - s1_sep, scale=self.scale_s1)
+        `fixed_meco` is a stage 1 mass at separation in kg, `fixed_sep` a separation state with its body axis.
+        """
+        conditions = MissionConditions(self.c, self.fr, self.masses, self.pad)
+        for name in names:
+            conditions.add_phase(self.phase(name), guess[name])
+        self._payload_kg, separation_mass_kg = None, None
+        if self.ascent[0] in names:
+            self._payload_kg, separation_mass_kg = conditions.launch(payload_guess_kg)
+            if fixed_meco is not None or not self.back:
+                conditions.stage1_separation_mass(separation_mass_kg, fixed_meco)
+        if self.back and self.back[0] in names:
+            if separation_mass_kg is not None:
+                conditions.return_from_ascent(self.back[0], separation_mass_kg)
             else:
-                y, b = fixed_sep
-                P.con("sep position", pos("flip", 0) - y[:3], scale=SCALE_R)
-                P.con("sep velocity", vel("flip", 0) - y[3:6], scale=SCALE_V)
-                P.con("sep axis", axis("flip", 0) - b)
-                P.obj += mass("flip", 0) / self.scale_s1
-            for a, b in pairwise(seq):
-                link(a, b)
-                P.con(f"mass {a}>{b}", mass(a, -1) - mass(b, 0), scale=self.scale_s1)
-            P.con("touchdown mass", mass("landing", -1) - self.s1_end, 0, np.inf, scale=self.scale_s1)
-            rf, vf, bf = pos("landing", -1), vel("landing", -1), axis("landing", -1)
-            u = M.up(fr, rf)
-            if self.pad is not None:
-                P.con("landing site", rf - self.pad, scale=LANDING_R)
-            else:
-                P.con("landing altitude", d["landing"]["o"]["h"][-1], scale=LANDING_R)
-            P.con("touchdown velocity", vf + c.recovery.touchdown_speed_m_s * u, scale=LANDING_V)
-            P.con("touchdown tilt", ca.dot(bf, u), np.cos(np.radians(c.recovery.max_landing_tilt_deg)), np.inf)
-        self._pay = pay if "rise" in d else None
-        return P
+                conditions.return_from_fixed_state(self.back[0], *fixed_sep)
+            conditions.landing(self.back)
+        return conditions.nlp
 
     def _run(self, label, guess, names, payload0, warm=False, **kw):
         n, t = self.c.numerics, time.time()
@@ -153,11 +88,11 @@ class Mission:
             sol, st = P.solve(n.ipopt_tol, n.ipopt_max_iter, mu0=1e-4 if warm else 1e-1)
         except SolveError as e:
             raise SolveError(f"[{self.mode}: {label}] {e}") from None
-        pay = float(P.val(self._pay).item()) if self._pay is not None else None
+        pay = float(P.val(self._payload_kg).item()) if self._payload_kg is not None else None
         # multiplier -> payload gain in kg for relaxing the limit by 1 % (q-alpha is constrained squared)
         sq = {x.id: 2 if x.quantity == "q_alpha_Pa_deg" else 1 for x in self.c.path_constraints.limits}
         if pay is not None:
-            st["payload_per_percent_kg"] = {i: v * sq[i] * self.scale_payload / 100 for i, v in P.price.items()}
+            st["payload_per_percent_kg"] = {i: v * sq[i] * self.masses.payload_scale_kg / 100 for i, v in P.price.items()}
         st["seconds"] = round(time.time() - t, 1)
         self.log(f"  {label:<22} {st['iterations']:4d} iterations  {st['seconds']:6.1f} s"
                  + (f"  payload {pay:8.1f} kg" if pay is not None else ""))
@@ -216,14 +151,14 @@ class Mission:
         else:
             pay = c.numerics.guess_payload_kg
             G = Guess(c, self.fr, self.np_rhs)
-            stack2 = self.s2_wet + pay
-            sep = self.s1_end + (c.numerics.guess_return_propellant_kg if self.back else 0)
-            guess, ymeco, b0 = G.ascent(self.s1_dry + c.stage1.propellant_kg + stack2, sep + stack2, stack2)
+            stack2 = self.masses.stage2_wet_kg + pay
+            sep = self.masses.stage1_end_kg + (c.numerics.guess_return_propellant_kg if self.back else 0)
+            guess, ymeco, b0 = G.ascent(self.masses.stage1_full_kg + stack2, sep + stack2, stack2)
             guess, pay, _ = self._run("ascent only", guess, self.ascent, pay, fixed_meco=sep)
             if self.back:
                 a = guess["ascent"]
                 y, b = np.r_[a.r[:, -1], a.v[:, -1], sep], a.b[:, -1]
-                g2 = G.back(y, b, self.pad, self.s1_end)
+                g2 = G.back(y, b, self.pad, self.masses.stage1_end_kg)
                 g2, _, _ = self._run("return only", g2, self.back, None, fixed_sep=(y, b))
                 guess = guess | g2
         sol, pay, st = self._run("joint", guess, names, pay)

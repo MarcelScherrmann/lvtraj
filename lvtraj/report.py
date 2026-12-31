@@ -89,7 +89,7 @@ def open_loop(res):
     for n in ("rise", "ascent"):
         y = verify.propagate_phase(mis.np_rhs(n), ph[n], y)
     meco = y
-    stack2 = mis.s2_wet + res.payload_kg
+    stack2 = mis.masses.stage2_wet_kg + res.payload_kg
     y = np.r_[meco[:6], stack2]
     for n in mis.ascent[2:]:
         if n == "s2_burn2":
