@@ -87,18 +87,28 @@ def test_duration_bounds_come_from_the_case_file(name):
     assert mission.phase(name).T == (31, 37)
 
 
+FIXED_FLIP = {"recovery/mode": "downrange", "phase_durations/flip/min_duration_s": 12,
+              "phase_durations/flip/max_duration_s": 12.001}
+
+
+@pytest.fixture(scope="module")
+def downrange_with_fixed_flip():
+    return solve(FIXED_FLIP)
+
+
 @pytest.mark.parametrize("limit, value", [("return_q", 70000), ("return_q_alpha", 300000)])
-def test_constraint_price_matches_finite_difference(solutions, limit, value):
+def test_constraint_price_matches_finite_difference(downrange_with_fixed_flip, limit, value):
     """The reported payload value of a limit must equal the change found by re-solving. q-alpha is constrained squared.
 
-    The large limit tolerance keeps the mesh of the base solution. A different mesh would move the payload by some 0.1 kg,
-    which is not negligible next to the change that is measured here."""
-    base, key = solutions("downrange"), f"path_constraints/limit[@id='{limit}']"
-    same_mesh = {"recovery/mode": "downrange", "numerics/limit_tol_percent": 100}
-    up, dn = (solve(same_mesh | {key: k * value}, warm=base) for k in (1.01, 0.99))
-    assert all(len(x.phases[n].s) == len(d.s) for x in (up, dn) for n, d in base.phases.items())
-    fd = (up.payload_kg - dn.payload_kg) / 2
-    assert base.stats["payload_per_percent_kg"][limit] == pytest.approx(fd, rel=0.04)
+    Flip and coast are both unpowered, so in downrange the split between them is arbitrary. Along that direction the solver
+    can stop 1 to 2 kg early, depending on rounding, which is too much here. The large limit tolerance keeps the mesh."""
+    base, key = downrange_with_fixed_flip, f"path_constraints/limit[@id='{limit}']"
+    same_mesh = FIXED_FLIP | {"numerics/limit_tol_percent": 100}
+    higher, lower = (solve(same_mesh | {key: factor * value}, warm=base) for factor in (1.01, 0.99))
+    assert all(len(result.phases[name].s) == len(phase.s) for result in (higher, lower)
+               for name, phase in base.phases.items())
+    difference_kg = (higher.payload_kg - lower.payload_kg) / 2
+    assert base.stats["payload_per_percent_kg"][limit] == pytest.approx(difference_kg, rel=0.04)
 
 
 def test_iip_matches_integration():
