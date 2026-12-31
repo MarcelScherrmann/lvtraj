@@ -17,6 +17,15 @@
       "Bash(git branch --show-current)"
     ],
     "ask": [
+      "Edit(/docs/baseline.json)",
+      "Edit(/tests/**)",
+      "Edit(/.github/**)",
+      "Edit(/pyproject.toml)",
+      "Edit(/uv.lock)",
+      "Edit(/.claude/**)",
+      "Edit(/CLAUDE.md)",
+      "Edit(/AGENTS.md)",
+      "Edit(/scripts/**)",
       "Bash(git push)",
       "Bash(git push *)",
       "Bash(uv add *)",

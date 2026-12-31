@@ -31,6 +31,17 @@ jobs:
         env:
           RUFF_OUTPUT_FORMAT: github
 
+  # Never fails: the report shows the owner what to look at. See the run summary.
+  protected:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: python3 scripts/protected_changes.py "origin/$GITHUB_BASE_REF"
+
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
