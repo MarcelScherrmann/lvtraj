@@ -21,8 +21,8 @@ with the owner and to be worked on; the issue holds the plan.
 - [ ] **Sutton-Graves heat flux is assembled in `ocp.NLP.add`** (via `Phase.heat_k`), mission physics in the
       generic module (rule 5). `verify.path_quantities` is the separate version for refinement and report;
       `tests/reference.py` checks both.
-- [ ] **Altitude, attitude rate and throttle limits apply at nodes and midpoints only.** The others are also checked in between.
-      Throttle: #34, attitude rate: #14.
+- [ ] **Altitude and attitude rate limits apply at nodes and midpoints only.** The others are also checked in between.
+      Attitude rate: #14.
 - [ ] **`Guess.ascent` always launches northbound.**
 - [ ] **Local optima, no automatic multi-start.**
 - [ ] **`Phase.branch` is set but never read.**

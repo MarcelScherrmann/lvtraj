@@ -39,6 +39,7 @@ ERRORS = {
     "heat flux with V^2.5": ("ocp.py", '["V"] ** 3 / val', '["V"] ** 2.5 / val'),
     "limits not checked between points": ("problem.py", "worst <= tol and worst_excess <= excess_tol", "worst <= tol"),
     "angle of attack not checked between points": ("problem.py", 'peak["alpha_deg"] / alpha_max_deg - 1', "0"),
+    "throttle not linear": ("ocp.py", "th[1::2] - 0.5 * (th[:-1:2] + th[2::2]))", "0 * th[1::2])"),
     "peaks only at mesh points": ("verify.py", "np.linspace(0, 1, 21)", "np.linspace(0, 1, 2)"),
     "heat flux column wrong": ("report.py", 'at["heat_flux_W_m2"]', '0.1 * at["heat_flux_W_m2"]'),
     "heat flux wrong in report": ("verify.py", "heat_k * np.sqrt(rho)", "0.1 * heat_k * np.sqrt(rho)"),

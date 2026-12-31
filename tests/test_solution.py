@@ -123,6 +123,13 @@ def test_angle_of_attack(sol):
             assert max(ref.angle_of_attack_deg(x).max() for x in flown) <= 1.0051 * limit, (name, "between mesh points")
 
 
+def test_throttle_limits_between_mesh_points(sol):
+    for name, phase in sol.phases.items():
+        lowest, highest = sol.mission.phase(name).throttle
+        for flown in ref.fly_intervals(sol.mission.np_rhs(name), phase):
+            assert flown.th.min() >= lowest - 1e-4 and flown.th.max() <= highest + 1e-4, name
+
+
 def flown_peak(sol, name, quantity):
     """Peak along the trajectory that results from flying the controls through each interval from its first node."""
     return max(ref.path_quantity(sol.cfg, name, flown, quantity).max()

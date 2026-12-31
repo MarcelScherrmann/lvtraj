@@ -130,6 +130,7 @@ class NLP:
                 self.con(p.name + ":rate", angle ** 2 - (p.rate_max * T * SCALE_T * half) ** 2, -np.inf, 0)
             self.obj += smooth * ca.sum2(ca.sum1(db ** 2) / half)
         if p.throttle[1] > p.throttle[0]:
+            self.con(p.name + ":linear throttle", th[1::2] - 0.5 * (th[:-1:2] + th[2::2]))
             self.obj += smooth * ca.sum2((th[1:] - th[:-1]) ** 2) * K
         self.ph[p.name] = dict(p=p, r=r, v=v, m=m, b=b, T=T, th=th, o=o)
         return self.ph[p.name]
