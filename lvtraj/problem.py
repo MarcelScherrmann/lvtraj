@@ -7,6 +7,7 @@ from .conditions import MissionConditions
 from .masses import MassBudget
 from .ocp import Phase, SolveError
 from .guess import Guess
+from .limits import path_limits
 from .phases import flown_phases
 from . import provenance, verify
 
@@ -46,18 +47,22 @@ class Mission:
     def np_rhs(self, name):
         return verify.make_rhs(self.fr, *self._model(name))
 
+    def heat_factor(self, name):
+        """Equation: stagnation heat flux = heat_factor * sqrt(rho) * V^3 (Sutton-Graves)."""
+        return M.SUTTON_GRAVES / np.sqrt(self.flight[name].nose_radius_m)
+
     def phase(self, name):
         """The phase as the solver needs it."""
-        flight, limits = self.flight[name], self.c.path_constraints.limits
+        flight = self.flight[name]
         if name not in self._rhs:
-            self._rhs[name] = M.rhs(self.fr, *self._model(name))
+            self._rhs[name] = M.rhs(self.fr, flight.engine, flight.engines_running, flight.aero, flight.drag_factor,
+                                    self.heat_factor(name))
         rate_deg_s = flight.max_attitude_rate_deg_s
         return Phase(name=name, rhs=self._rhs[name], mesh=self.mesh[name],
                      mass_scale=self.masses.scales_kg[flight.vehicle], T=flight.duration_s,
                      throttle=flight.throttle, b_fixed=np.array([0, 0, 1.0]) if flight.vertical else None,
                      alpha_max_deg=flight.max_alpha_deg, aft=flight.engines_first,
-                     limits=tuple((limit.id, limit.quantity, limit.value) for limit in limits if name in limit.phases),
-                     heat_k=M.SUTTON_GRAVES / np.sqrt(flight.nose_radius_m),
+                     limits=path_limits(self.c, name),
                      rate_max=None if rate_deg_s is None else rate_deg_s * (np.pi / 180), h_min=flight.min_altitude_m)
 
     def build(self, guess, names, payload_guess_kg, fixed_meco=None, fixed_sep=None):
@@ -89,10 +94,9 @@ class Mission:
         except SolveError as e:
             raise SolveError(f"[{self.mode}: {label}] {e}") from None
         pay = float(P.val(self._payload_kg).item()) if self._payload_kg is not None else None
-        # multiplier -> payload gain in kg for relaxing the limit by 1 % (q-alpha is constrained squared)
-        sq = {x.id: 2 if x.quantity == "q_alpha_Pa_deg" else 1 for x in self.c.path_constraints.limits}
         if pay is not None:
-            st["payload_per_percent_kg"] = {i: v * sq[i] * self.masses.payload_scale_kg / 100 for i, v in P.price.items()}
+            st["payload_per_percent_kg"] = {limit: value * self.masses.payload_scale_kg / 100
+                                            for limit, value in P.price.items()}
         st["seconds"] = round(time.time() - t, 1)
         self.log(f"  {label:<22} {st['iterations']:4d} iterations  {st['seconds']:6.1f} s"
                  + (f"  payload {pay:8.1f} kg" if pay is not None else ""))
@@ -103,7 +107,7 @@ class Mission:
 
     def interval_peaks(self, sol):
         """Peaks along the re-integrated trajectory: {phase: {path quantity: array over the intervals}}."""
-        return {n: verify.interval_peaks(self.fr, self.np_rhs(n), self.phase(n).heat_k, d) for n, d in sol.items()}
+        return {n: verify.interval_peaks(self.fr, self.np_rhs(n), self.heat_factor(n), d) for n, d in sol.items()}
 
     def _limit_excess(self, peaks):
         """Relative excess over the path and angle of attack limits in every interval: {phase: array}, 0 where all hold."""

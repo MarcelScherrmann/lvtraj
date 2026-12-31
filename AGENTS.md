@@ -37,7 +37,7 @@ uv run --locked python scripts/check.py lint                       # ruff, code 
 3. **Accept only `Solve_Succeeded`.** `acceptable_iter` is 0 on purpose.
 4. **Change physics twice.** Make physics changes separately in `models.rhs` (CasADi) and `verify.make_rhs` (numpy).
    Neither may call the other.
-5. **Keep `ocp.py` generic.** Mission logic belongs in `problem.py`.
+5. **Keep `ocp.py` generic.** Mission logic belongs in `phases.py`, `conditions.py` and `limits.py`.
 6. **Keep the NLP smooth.** No `abs`, `if`, `max` or unguarded `sqrt` on optimised quantities. Fit tables with
    splines. The one accepted exception is clamping a table argument to its range (`models.SXSpline`).
 7. **Plan physics and NLP changes first.** Before writing code that changes equations, constraints, scaling or the
@@ -67,7 +67,8 @@ case.xml -> config.load -> Mission(cfg) -> Guess -> NLP: ascent only -> NLP: ret
 | `ocp.py` | generic transcription, path limits, IPOPT | `NLP.add`, `NLP.solve` |
 | `guess.py` | simulated starting guess | `Guess.ascent`, `Guess.back` |
 | `phases.py` | everything that defines a flight phase | `all_phases` |
-| `problem.py` | links, objective, solve order, refinement | `Mission.build`, `Mission.solve` |
+| `conditions.py`, `limits.py`, `masses.py` | links, boundary conditions, objective; path limits; masses | `MissionConditions` |
+| `problem.py` | solve order, refinement | `Mission.build`, `Mission.solve` |
 | `verify.py` | second dynamics, interval errors | `make_rhs`, `interval_errors` |
 | `report.py` | histories, open-loop flight, files, plots | `histories`, `summary`, `open_loop` |
 
@@ -78,7 +79,7 @@ Two conventions that cause most mistakes. Details are in [docs/formulation.md](d
 
 - `v` is Earth-relative in East-North-Up axes at the pad. Inertial velocity is `v + w x (r + R0)`.
 - NLP variables are scaled (`SCALE_R` 1e5 m, `SCALE_V` 1e3 m/s, `SCALE_T` 100 s, masses by the vehicle's own
-  masses). `Mission.build` works in SI units (`pos`, `vel`, `mass`) and passes the scale to `NLP.con`.
+  masses). `conditions.py` works in SI units and passes the scale to `NLP.con`.
 
 ## Documentation
 

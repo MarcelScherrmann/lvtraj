@@ -11,6 +11,19 @@ class SolveError(RuntimeError):
 SCALE_R, SCALE_V, SCALE_T = 1e5, 1e3, 100.0
 
 
+@dataclass(frozen=True)
+class PathLimit:
+    """Keeps `output / scale` of the right-hand side between `lowest_ratio` and 1.
+
+    `power` is that of the limited quantity in the output, for the value of relaxing the limit.
+    """
+    name: str
+    output: str
+    scale: float
+    lowest_ratio: float = -np.inf
+    power: int = 1
+
+
 @dataclass
 class Phase:
     name: str
@@ -22,14 +35,9 @@ class Phase:
     b_fixed: np.ndarray | None = None       # fixed body axis (vertical rise)
     alpha_max_deg: float | None = None      # total angle of attack limit
     aft: bool = False                # engines-first flight: b opposes velocity
-    limits: tuple = ()               # (id, quantity, value) path constraints
-    heat_k: float = np.nan           # Equation: heat flux = heat_k * sqrt(rho) * V^3 (Sutton-Graves)
+    limits: tuple[PathLimit, ...] = ()
     rate_max: float | None = None           # rad/s, body axis
     h_min: float = 0.0
-
-    def __post_init__(self):
-        if np.isnan(self.heat_k) and any(quantity == "heat_flux_W_m2" for _, quantity, _ in self.limits):
-            raise ValueError(f"phase '{self.name}' has a heat flux limit but no heat_k")
 
 
 @dataclass
@@ -106,19 +114,8 @@ class NLP:
         self.con(p.name + ":simpson", x1 - x0 - h / 6 * (f0 + 4 * fm + f1))
         if p.h_min is not None and p.b_fixed is None:
             self.con(p.name + ":altitude", o["h"][1:-1] / 1e4, p.h_min / 1e4, np.inf)
-        for lid, quantity, val in p.limits:
-            low = -np.inf
-            if quantity == "dynamic_pressure_Pa":
-                e = o["q"] / val
-            elif quantity == "heat_flux_W_m2":
-                e = p.heat_k * ca.sqrt(o["rho"]) * o["V"] ** 3 / val
-            elif quantity == "axial_accel_g":            # sensed: thrust + aerodynamic force along the body axis
-                e, low = o["ax"] / (val * 9.80665), -1.0
-            elif quantity == "q_alpha_Pa_deg":           # squared to stay smooth at zero incidence
-                e = o["qa2"] / np.radians(val) ** 2
-            else:
-                raise ValueError(quantity)
-            self.con(f"{p.name}:limit:{lid}", e, low, 1)
+        for limit in p.limits:
+            self.con(f"{p.name}:limit:{limit.name}", o[limit.output] / limit.scale, limit.lowest_ratio, 1)
         if p.alpha_max_deg is not None:
             c = np.cos(np.radians(p.alpha_max_deg))
             self.con(p.name + ":alpha", (-1 if p.aft else 1) * o["cosa"], c, np.inf)
@@ -163,12 +160,13 @@ class NLP:
             raise SolveError(f"IPOPT: {st['return_status']} after {st['iter_count']} iterations. "
                              f"Largest scaled violations: {largest}")
         self.val = lambda e: np.array(ca.Function("e", [w], [ca.densify(e)])(sol["x"]))
+        power = {limit.name: limit.power for d in self.ph.values() for limit in d["p"].limits}
         price: dict[str, float] = {}
         lam, i = np.array(sol["lam_g"]).ravel(), 0
         for name, n in self.gname:                       # -d(objective)/d(relative limit), summed per limit id
             if ":limit:" in name:
                 lid = name.split(":")[-1]
-                price[lid] = price.get(lid, 0.0) + float(np.abs(lam[i:i + n]).sum())
+                price[lid] = price.get(lid, 0.0) + float(np.abs(lam[i:i + n]).sum()) * power[lid]
             i += n
         self.price = price
         out = {}

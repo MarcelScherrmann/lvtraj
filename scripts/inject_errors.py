@@ -49,7 +49,7 @@ ERRORS = {
     "Simpson midpoint weight 3.9": ("ocp.py", "(f0 + 4 * fm + f1)", "(f0 + 3.9 * fm + f1)"),
     "limit value halved": ("ocp.py", "price.get(lid, 0.0) + float(", "price.get(lid, 0.0) + 0.5 * float("),
     "heat flux constant / 10": ("models.py", "SUTTON_GRAVES = 1.7415e-4", "SUTTON_GRAVES = 1.7415e-5"),
-    "heat flux with V^2.5": ("ocp.py", '["V"] ** 3 / val', '["V"] ** 2.5 / val'),
+    "heat flux with V^2.5": ("models.py", "ca.sqrt(rho) * V ** 3", "ca.sqrt(rho) * V ** 2.5"),
     "limits not checked between points": ("problem.py", "worst <= tol and worst_excess <= excess_tol", "worst <= tol"),
     "angle of attack not checked between points": ("problem.py", 'peak["alpha_deg"] / alpha_max_deg - 1', "0"),
     "throttle not linear": ("ocp.py", "th[1::2] - 0.5 * (th[:-1:2] + th[2::2]))", "0 * th[1::2])"),

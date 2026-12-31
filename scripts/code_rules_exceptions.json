@@ -368,7 +368,6 @@
  },
  "lvtraj/ocp.py": {
   "comment": [
-   "(id, quantity, value) path constraints",
    "(lb, ub) duration [s]",
    "(lb, ub); equal bounds fix the throttle",
    "-d(objective)/d(relative limit), summed per limit id",
@@ -380,8 +379,6 @@
    "normalised time 0..1",
    "number keeps the square roots smooth at 0 and 180 deg and changes the angle by 0.001 deg at most.",
    "rad/s, body axis",
-   "sensed: thrust + aerodynamic force along the body axis",
-   "squared to stay smooth at zero incidence",
    "the first column is linked to an axis that is already unit length; constraining it again is redundant",
    "total angle of attack limit"
   ],
@@ -396,7 +393,6 @@
    "NLP.add.b",
    "NLP.add.c",
    "NLP.add.db",
-   "NLP.add.e",
    "NLP.add.f",
    "NLP.add.f0",
    "NLP.add.f1",
@@ -450,7 +446,6 @@
  },
  "lvtraj/problem.py": {
   "comment": [
-   "multiplier -> payload gain in kg for relaxing the limit by 1 % (q-alpha is constrained squared)",
    "{phase: {path quantity: peak}}, along the re-integrated trajectory"
   ],
   "name": [
@@ -466,14 +461,10 @@
    "Mission._refine.w",
    "Mission._run.P",
    "Mission._run.e",
-   "Mission._run.i",
    "Mission._run.kw",
    "Mission._run.n",
-   "Mission._run.sq",
    "Mission._run.st",
    "Mission._run.t",
-   "Mission._run.v",
-   "Mission._run.x",
    "Mission.errors.d",
    "Mission.errors.n",
    "Mission.interval_peaks.d",

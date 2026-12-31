@@ -4,7 +4,8 @@ Format: one section per version, newest first. Payload changes to the baseline a
 
 ## Unreleased
 
-- Flight phases are defined in one place, `phases.py` (#10). Results are byte-identical.
+- Flight phases are defined in one place, `phases.py` (#10). Links and boundary conditions, masses and path limits have
+  their own modules, and `ocp.py` holds no physics any more. Results are unchanged.
 - Every result folder holds the case as solved (`case.xml`), the full solution (`solution.npz`), and in `summary.json` the
   version, commit, libraries, solver settings and a schema version (#17). New: `lvtraj report FOLDER` and `--warm FOLDER`.
 - `compare` checks the case again for each recovery mode. Before, a file set to `expendable` skipped the checks of the

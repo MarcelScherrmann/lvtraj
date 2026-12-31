@@ -29,7 +29,9 @@ jettison is between the two S2 burns.
 | `ocp.py` | generic multi-phase transcription, path limits, IPOPT | `NLP.add`, `NLP.solve` | know mission names |
 | `guess.py` | simulated starting guess (numpy physics via `Mission.np_rhs`) | `Guess.ascent`, `Guess.back` | influence the optimum other than by choosing a local one |
 | `phases.py` | how the vehicle flies in each phase: engines, tables, bounds, limits, mesh | `all_phases` | |
-| `problem.py` | links, objective, solve order, refinement | `Mission.build`, `Mission.solve` | |
+| `masses.py`, `limits.py` | staging masses and solver scales; path limits as constraints | `MassBudget`, `path_limits` | |
+| `conditions.py` | links, boundary conditions, objective | `MissionConditions` | |
+| `problem.py` | solve order, refinement | `Mission.build`, `Mission.solve` | |
 | `verify.py` | numpy dynamics, interval errors, propagation | `make_rhs`, `interval_errors` | import `models.rhs` or CasADi |
 | `report.py` | histories, open-loop flight, `summary.json`, CSV, plots | `histories`, `summary`, `open_loop` | |
 
@@ -71,10 +73,10 @@ mass estimate, kick grid) are **hard-coded** in `guess.py`. They only select the
 1. An entry in `phases.all_phases`, in the order of flight.
 2. Its name in the XSD `phase` enumeration, and its duration bounds in the XSD and the case file. `test_phases.py` fails
    when these do not match.
-3. Links in `Mission.build` (return phases link in list order automatically).
+3. Links in `conditions.py` (return phases link in list order automatically).
 4. A guess in `Guess.ascent` or `Guess.back`.
 5. For an ascent phase: `report.open_loop` (mass at staging and fairing jettison).
 
 **New physics**: change `models.rhs` and `verify.make_rhs` separately, see `.claude/rules/physics.md`.
 
-**New mission logic** goes in `problem.py`; `ocp.py` stays generic.
+**New mission logic** goes in `conditions.py` or `limits.py`; `ocp.py` stays generic.

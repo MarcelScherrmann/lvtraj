@@ -4,7 +4,7 @@ from lxml import etree
 import pytest
 
 from conftest import CASE, MODES, ROOT
-from lvtraj import config, phases
+from lvtraj import config, limits, phases
 
 SCHEMA = etree.parse(str(ROOT / "lvtraj/vehicle.xsd"))
 XSD = {"xs": "http://www.w3.org/2001/XMLSchema"}
@@ -37,3 +37,8 @@ def test_modes_fly_the_ascent_then_their_return(case):
 def test_engines_run_exactly_where_there_is_throttle(case):
     for phase in phases.all_phases(case):
         assert (phase.engines_running > 0) == (phase.throttle[1] > 0), phase.name
+
+
+def test_every_quantity_in_the_schema_has_a_constraint():
+    quantities = SCHEMA.xpath("//xs:enumeration[@value='heat_flux_W_m2']/../xs:enumeration/@value", namespaces=XSD)
+    assert set(quantities) == set(limits.CONSTRAINTS)

@@ -61,7 +61,7 @@ def histories(res):
     for n, d in res.phases.items():
         if n == "flip":
             t = tsep
-        kq = res.mission.phase(n).heat_k
+        kq = res.mission.heat_factor(n)
         F = res.mission.np_rhs(n)
         rows = []
         for i, s in enumerate(d.s):
