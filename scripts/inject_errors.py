@@ -84,7 +84,7 @@ ERRORS = {
     "wrong density at 110 km": ("models.py", "(110, 9.708e-8)", "(110, 1.05e-7)"),
     "axial force 2 % high, NLP only": ("models.py", "CA = drag_factor *", "CA = 1.02 * drag_factor *"),
     "drag factor ignored": ("phases.py", "drag_factor=burn.drag_factor", "drag_factor=1.0"),
-    "sensed acceleration without drag": ("models.py", "thrust / m + ca.dot(Fa, b) / m, h]", "thrust / m, h]"),
+    "sensed acceleration without drag": ("models.py", "thrust / m + ca.dot(Fa, b) / m, h, heat_flux]", "thrust / m, h, heat_flux]"),
     "landing tilt not limited": ("conditions.py", "np.cos(np.radians(recovery.max_landing_tilt_deg))", "-1.0"),
     "touchdown speed x 5": ("conditions.py", "+ recovery.touchdown_speed_m_s", "+ 5 * recovery.touchdown_speed_m_s"),
     "landing 1 km off the pad": ("conditions.py", "position_m - self.landing_pad_m, scale", "position_m - self.landing_pad_m - 500, scale"),
