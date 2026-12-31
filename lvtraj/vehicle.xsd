@@ -77,7 +77,8 @@
     <xs:element name="numerics"><xs:complexType><xs:all>
       <xs:element name="mesh_scale" type="pos"/><xs:element name="ipopt_tol" type="pos"/>
       <xs:element name="ipopt_max_iter" type="xs:positiveInteger"/>
-      <xs:element name="mesh_tol_m" type="pos"/><xs:element name="max_refinements" type="xs:nonNegativeInteger"/>
+      <xs:element name="mesh_tol_m" type="pos"/><xs:element name="limit_tol_percent" type="pos"/>
+      <xs:element name="max_refinements" type="xs:nonNegativeInteger"/>
       <xs:element name="guess_payload_kg" type="pos"/><xs:element name="guess_return_propellant_kg" type="nonneg"/>
       <xs:element name="guess_meco_fpa_deg" type="pos"/><xs:element name="guess_entry_burn_s" type="pos"/>
     </xs:all></xs:complexType></xs:element>

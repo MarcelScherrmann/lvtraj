@@ -28,6 +28,7 @@ example 23129 / 16185 / 11285 kg (expendable / downrange / rtls), second site 18
 | `--set numerics/mesh_scale=2` | within about 3 kg of baseline (2026-12-28: +0 / -2 / +1 kg) | owner |
 | `guess_meco_fpa_deg` 30 and 50 | within about 3 kg (2026-12-28: identical) | owner |
 | Mesh error | `numerics/mesh_tol_m` (5 m in the example), else `SolveError` | `Mission.solve` |
+| Path limit exceeded between mesh points | `numerics/limit_tol_percent` (0.5 % in the example), else `SolveError` | `Mission.solve`, `test_path_limits` |
 | Open-loop touchdown position | < 200 m (test); baseline 19 m downrange, 65 m rtls | `test_open_loop_flight` |
 | Open-loop insertion velocity | < 0.5 m/s (test); baseline 0.01-0.15 m/s | `test_open_loop_flight` |
 | Reported peak versus limit | <= 1.005 x limit | `test_path_limits` |
@@ -47,7 +48,8 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 ## What the tests check
 
 **`tests/test_solution.py`** solves the example case in all three modes and checks the result against
-`tests/reference.py`, where constants and formulas are written out independently of `lvtraj`. Only `us76` is shared.
+`tests/reference.py`, where constants and formulas are written out independently of `lvtraj`. Only `us76` is shared, and
+`fly_intervals` integrates the dynamics of the package.
 
 | Test | Checks |
 |---|---|
@@ -135,7 +137,7 @@ temporary XML (pytest `tmp_path`). Do not add case files to `configs/` without t
   interpolation. An error there passes every check.
 - Aero tables, `drag_factor` 0.3 for retropropulsion and all vehicle data are invented.
 - Heat flux is a cold-wall stagnation-point estimate; no base, plume or integrated heat load.
-- Limits between collocation points (only nodes and midpoints are constrained).
+- Angle of attack, altitude, attitude rate and throttle limits between collocation points (path limits are checked there, these are not).
 - Global optimality: only two guess variations are checked, no multi-start.
 - Atmosphere above 478 km: NLP and `us76` differ by up to 14 % (see [formulation](formulation.md#atmosphere-modelsus76-modelsln_rho-modelsln_p-modelssound)).
 - Southbound launches (`Guess.ascent` always guesses northbound).

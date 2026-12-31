@@ -3,8 +3,11 @@
 Constants and equations are written out here on purpose. Do not import them from lvtraj: an error in the package must
 not reach the value it is checked against. The one exception is `models.us76`, which has its own test.
 """
+from types import SimpleNamespace
+
 import numpy as np
-from scipy.interpolate import PchipInterpolator
+from scipy.integrate import solve_ivp
+from scipy.interpolate import BarycentricInterpolator, PchipInterpolator
 from lvtraj.models import us76
 
 MU = 3.986004418e14              # m3/s2, WGS84
@@ -102,6 +105,22 @@ def path_quantity(cfg, name, d, quantity):
         ca = factor * PchipInterpolator(table.mach, table.ca)(np.minimum(speed / a, table.mach[-1]))
         return np.abs(thrust - q * table.ref_area_m2 * ca * cos_alpha) / d.m / G0
     raise ValueError(quantity)
+
+
+def fly_intervals(rhs, d, samples=41):
+    """Each interval of a phase, integrated from its first node with the control polynomial, as densely sampled data."""
+    x = np.linspace(0, 1, samples)
+    for i in range(0, len(d.s) - 2, 2):
+        length = (d.s[i + 2] - d.s[i]) * d.T
+
+        def control(z):
+            b = BarycentricInterpolator([0, 0.5, 1], d.b[:, i:i + 3], axis=1)(z)
+            return b / np.linalg.norm(b, axis=0), BarycentricInterpolator([0, 0.5, 1], d.th[i:i + 3])(z)
+
+        flown = solve_ivp(lambda t, y: rhs(y, *control(t / length)), (0, length), np.r_[d.r[:, i], d.v[:, i], d.m[i]],
+                          rtol=1e-8, atol=1e-5, t_eval=x * length)
+        b, th = control(x)
+        yield SimpleNamespace(s=x, T=length, r=flown.y[:3], v=flown.y[3:6], m=flown.y[6], b=b, th=th)
 
 
 def integrate(d, f):

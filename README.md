@@ -91,7 +91,8 @@ Hermite-Simpson collocation with exact CasADi derivatives, solved with IPOPT:
 1. Simulate a starting guess.
 2. Solve the ascent alone, then the return alone.
 3. Solve both together with staging free.
-4. Refine the mesh until the re-integrated error of every interval is below `mesh_tol_m`.
+4. Refine the mesh until the re-integrated error of every interval is below `mesh_tol_m`, and no path limit is
+   exceeded by more than `limit_tol_percent` between mesh points.
 
 The optimised controls are then flown open loop from lift-off with a second implementation of the dynamics, and the
 differences are reported. Any failure stops the run with an error.

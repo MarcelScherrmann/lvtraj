@@ -70,14 +70,12 @@ def histories(res):
             up = np.array(M.up(fr, r)).ravel()
             rho, p, a = M.us76(h)
             V = np.linalg.norm(v)
-            # sensed acceleration = total minus the same state with a massive vehicle (gravity and frame terms only)
-            sensed = F(np.r_[r, v, m], b, th)[3:6] - F(np.r_[r, v, 1e30], b, th)[3:6]
+            at = verify.path_quantities(fr, F, kq, np.r_[r, v, m], b, th)
             al = np.degrees(np.arccos(np.clip(abs(v @ b) / V, 0, 1))) if V > 0.5 else 0.0
-            q = 0.5 * rho * V * V
             rows.append([n, t + s * d.T, la, lo, h,
                          M.RE * np.arctan2(R @ hor, R @ z0), V, np.degrees(np.arcsin(np.clip(v @ up / V, -1, 1))) if V > 0.5 else 90.0,
-                         m, th, sensed @ b / M.G0, q, V / a, al, q * np.degrees(np.sin(np.radians(al))),
-                         kq * np.sqrt(rho) * V ** 3, np.degrees(np.arcsin(np.clip(b @ up, -1, 1))), *iip(fr, r, v)])
+                         m, th, at["axial_accel_g"], at["dynamic_pressure_Pa"], V / a, al, at["q_alpha_Pa_deg"],
+                         at["heat_flux_W_m2"], np.degrees(np.arcsin(np.clip(b @ up, -1, 1))), *iip(fr, r, v)])
         out[n] = {c: np.array([x[j] for x in rows]) for j, c in enumerate(COLS)}
         t += d.T
     return out
@@ -116,12 +114,12 @@ def summary(res, H):
         used = [n for n in x.phases if n in H]
         if not used:
             continue
-        peak = {n: float(np.abs(H[n][QUANT[x.quantity]]).max()) for n in used}
+        peak = {n: res.peaks[n][x.quantity] for n in used}
         n = max(peak, key=peak.get)
         limits.append(dict(id=x.id, quantity=x.quantity, limit=x.value, peak=peak[n], peak_phase=n,
                            active=peak[n] > 0.995 * x.value, payload_gain_per_percent_kg=price[x.id]))
     covered = {(x.quantity, n) for x in c.path_constraints.limits for n in x.phases}
-    free = {q: {n: float(np.abs(H[n][k]).max()) for n in H if (q, n) not in covered} for q, k in QUANT.items()}
+    free = {q: {n: res.peaks[n][q] for n in H if (q, n) not in covered} for q in QUANT}
     phases = []
     for n, d in ph.items():
         phases.append(dict(phase=n, start_s=float(H[n]["t_s"][0]), duration_s=float(d.T),

@@ -27,10 +27,10 @@ per-phase constraints.
    scaled to order 1 and named `f"{p.name}:limit:{lid}"`, with bounds `(low, 1)`.
 4. `lvtraj/problem.py`, `Mission._run`: add the factor to `sq` if the constraint is not linear in the limit. If a
    phase needs per-phase data (as `heat_k`), set it in `Mission.phase`.
-5. `lvtraj/report.py`: add a column to `COLS`, compute it in `histories` with the numpy physics (`Mission.np_rhs`,
-   `models.us76`), not the CasADi expression, and add `QUANT[quantity] = column`. `summary` (peak = max abs per
-   phase, active above 0.995 x limit), the plots (horizontal limit line per phase) and `unconstrained_peaks` then
-   pick it up. This reported value is the independent check of the NLP expression (rule 4 applies to it too).
+5. `lvtraj/verify.py`, `path_quantities`: add the quantity under its XML name, computed with the numpy physics, not the
+   CasADi expression. Mesh refinement, `summary` (peak along the trajectory, active above 0.995 x limit) and
+   `unconstrained_peaks` then use it. `lvtraj/report.py`: add a column to `COLS` and `histories`, and
+   `QUANT[quantity] = column`, for the file and the plots. This value is the independent check of the NLP expression (rule 4 applies to it too).
 6. `configs/generic_rtls.xml`: add a limit only if the owner agrees, because it changes the baseline.
 7. `tests/test_lvtraj.py`: add a test that a limit on the new quantity is respected (peak <= 1.005 x limit) and that
    its payload value matches a finite difference, as `test_constraint_price_matches_finite_difference` does. Add

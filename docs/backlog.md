@@ -19,9 +19,10 @@ with the owner and to be worked on; the issue holds the plan.
 - [ ] **Limits naming an absent phase are skipped silently** (`Mission.phase`, `report.summary`), e.g. a limit on
       `boostback` only in downrange mode. Conflicts with "fail, never fall back".
 - [ ] **Sutton-Graves heat flux is assembled in `ocp.NLP.add`** (via `Phase.heat_k`), mission physics in the
-      generic module (rule 5). Reported heat flux in `report.histories` is a third copy, and `verify.make_rhs`
-      computes no path quantities, so heat flux is not cross-checked.
-- [ ] **Limits apply at nodes and midpoints only**, so small overshoots in between are possible.
+      generic module (rule 5). `verify.path_quantities` is the separate version for refinement and report;
+      `tests/reference.py` checks both.
+- [ ] **Angle of attack, altitude, attitude rate and throttle limits apply at nodes and midpoints only.** Path limits are also checked in between.
+      Example rtls return: 8.6 deg between points at a limit of 8 deg (2026-12-31).
 - [ ] **`Guess.ascent` always launches northbound.**
 - [ ] **Local optima, no automatic multi-start.**
 - [ ] **`Phase.branch` is set but never read.**

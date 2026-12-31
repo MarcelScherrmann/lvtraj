@@ -6,7 +6,7 @@ Equations are in [formulation.md](formulation.md); checks in [validation.md](val
 
 ```
 case.xml -> config.load -> Mission(cfg) -> Guess -> NLP: ascent only -> NLP: return only -> NLP: joint
-         -> verify.interval_errors <-> mesh refinement -> Result -> report.write
+         -> verify.interval_errors, interval_peaks <-> mesh refinement -> Result -> report.write
 ```
 
 Phases, in link order (`problem.ASCENT`, `problem.RETURN`):
@@ -45,7 +45,8 @@ the altitude formula, the aero tables and their PCHIP fit.
    at a mass estimated for landing, so the guess has a mass jump ([decision](decisions/0006-return-guess-mass-jump.md)).
 4. NLP return only, separation state fixed, minimise return propellant.
 5. NLP joint with staging free.
-6. Refine and re-solve warm until every interval error is below `mesh_tol_m` (`Mission._refine`).
+6. Refine and re-solve warm until every interval error is below `mesh_tol_m` and no path limit is exceeded by
+   more than `limit_tol_percent` (`Mission._refine`).
 7. `report.write`: histories, open-loop check, files.
 
 Guess heuristics (7800 m/s azimuth speed, 0.6 of the attitude rate, 55 km and 3 km switch altitudes, 15 s landing

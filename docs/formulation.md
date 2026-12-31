@@ -58,7 +58,8 @@ m' = -n th T_vac / (Isp_vac G0)
 
 `r_n` is `path_constraints/return_nose_radius_m` for phases in `RETURN`, otherwise `ascent_nose_radius_m`
 (`Mission.phase`). Heat flux is assembled in `NLP.add` from `rho`, `V` and `Phase.heat_k`, so Sutton-Graves sits in
-`ocp.py` (backlog). Limits apply at every column (nodes and midpoints), not in between.
+`ocp.py` (backlog). Limits apply at every column (nodes and midpoints); mesh refinement checks
+them in between.
 
 `Mission.phase` passes each phase every limit whose `phases` list names it; `NLP.add` raises `ValueError` for a
 quantity it has no branch for. A limit naming a phase absent in the current mode (e.g. `boostback` in downrange)
@@ -159,8 +160,11 @@ constraint). For `axial_accel_g` the sum includes the lower bound.
 - `verify.interval_errors`: from each optimiser node, integrate one interval with `verify.make_rhs` (DOP853, rtol
   1e-9, atol 1e-6) using controls interpolated quadratically through node, midpoint, node (`verify.control`, `b`
   re-normalised). Error = `max(abs(dr), 10 s * abs(dv))` against the next node.
-- `Mission._refine`: intervals above `mesh_tol_m` are split into `clip(ceil((e / 0.3 tol)^0.2), 2, 4)` parts;
-  re-solve warm. After `max_refinements` the run fails.
+- `verify.interval_peaks`: peak of every path quantity at 21 points of each interval integrated in the same way.
+- `Mission._refine`: intervals above `mesh_tol_m` are split into `clip(ceil((e / 0.3 tol)^0.2), 2, 4)` parts, and
+  intervals where a path limit is exceeded by more than `limit_tol_percent` into `clip(ceil((excess / 0.3 tol)^0.5), 2, 4)`
+  parts; the larger number counts. Re-solve warm. After `max_refinements` the run fails. The two
+  density models differ by up to 0.07 % where limits are active, so a `limit_tol_percent` near that cannot be reached.
 - `report.open_loop`: fly all controls from lift-off with `verify.make_rhs`, no corrections, staging and fairing
   masses applied as in `build`; report position and velocity differences at insertion and touchdown.
 
@@ -169,4 +173,5 @@ constraint). For `axial_accel_g` the sum includes the lower bound.
 Computed after the solve with numpy physics (`Mission.np_rhs`) and exact `us76`, not the NLP splines, so a reported
 peak can exceed its limit by a fraction of a percent. Sensed acceleration = `rhs(m) - rhs(m = 1e30)`. Alpha from
 `abs(v.b)/V`. Downrange = `RE` times the angle from the site radius towards the insertion point. Return-phase time
-restarts at separation. `report.iip` is a drag-free Kepler impact point over a sphere of local radius, without J2.
+restarts at separation. Peaks in `summary.json` are taken along the trajectory (`verify.interval_peaks`), so they can be
+slightly above the largest value in `trajectory.csv`. `report.iip` is a drag-free Kepler impact point over a sphere of local radius, without J2.
