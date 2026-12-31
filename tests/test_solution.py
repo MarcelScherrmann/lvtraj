@@ -2,6 +2,7 @@
 import dataclasses
 import json
 import re
+from itertools import pairwise
 import casadi as ca
 import numpy as np
 import pytest
@@ -89,7 +90,7 @@ def test_branches_are_continuous(sol):
     stage2 = ["rise", "ascent", "s2_coast", "s2_burn1", "s2_burn2"]
     stage1 = ["ascent"] + [n for n in ref.RETURN if n in p]
     for branch in (stage2, stage1):
-        for a, b in zip(branch, branch[1:]):
+        for a, b in pairwise(branch):
             assert np.linalg.norm(p[a].r[:, -1] - p[b].r[:, 0]) < 0.1, (a, b)
             assert np.linalg.norm(p[a].v[:, -1] - p[b].v[:, 0]) < 1e-3, (a, b)
             assert np.linalg.norm(p[a].b[:, -1] - p[b].b[:, 0]) < 1e-5, (a, b)

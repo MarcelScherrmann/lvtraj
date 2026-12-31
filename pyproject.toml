@@ -11,6 +11,7 @@ lvtraj = "lvtraj.__main__:main"
 
 [dependency-groups]
 dev = [
+    "mypy>=2.5.0",
     "pytest>=8",
     "ruff>=0.17.8",
 ]
@@ -29,6 +30,17 @@ testpaths = ["tests"]
 line-length = 120
 
 [tool.ruff.lint]
-# Errors only (syntax, undefined names, unused imports/variables). No style rules and no formatter:
-# the existing code is dense on purpose.
-select = ["E9", "F"]
+select = ["E9", "F", "ARG001", "ARG002", "ARG003", "ARG004", "B", "BLE", "C901", "ERA", "PGH", "RUF100", "S110", "S112"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.mypy]
+files = ["lvtraj", "scripts"]
+check_untyped_defs = true
+warn_unused_ignores = true
+disable_error_code = ["func-returns-value"]
+
+[[tool.mypy.overrides]]
+module = ["casadi", "lxml", "matplotlib.*", "scipy.*"]
+ignore_missing_imports = true

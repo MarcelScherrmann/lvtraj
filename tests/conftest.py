@@ -6,8 +6,8 @@ import pytest
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT))                        # test the code next to these tests, not an installed copy
 
-from lvtraj import config                            # noqa: E402
-from lvtraj.problem import Mission                   # noqa: E402
+from lvtraj import config
+from lvtraj.problem import Mission
 
 CASE = ROOT / "configs/generic_rtls.xml"
 MODES = ("expendable", "downrange", "rtls")
@@ -26,7 +26,7 @@ def solutions():
         if mode not in cache:
             try:
                 cache[mode] = solve({"recovery/mode": mode})
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 (kept, and raised again for every test)
                 cache[mode] = e
         if isinstance(cache[mode], Exception):
             raise RuntimeError(f"the {mode} example case does not solve") from cache[mode]

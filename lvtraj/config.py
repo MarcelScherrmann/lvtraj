@@ -2,6 +2,7 @@
 from pathlib import Path
 from types import SimpleNamespace
 import copy
+from itertools import pairwise
 from lxml import etree
 
 XSD = Path(__file__).with_name("vehicle.xsd")
@@ -65,8 +66,8 @@ def _check(c):
     for name, a in (("stage1/aero_ascent", c.stage1.aero_ascent), ("stage1/aero_descent", c.stage1.aero_descent),
                     ("stage2/aero", c.stage2.aero)):
         need(len(a.mach) == len(a.ca) >= 2, f"{name}: mach and ca need equal length >= 2")
-        need(all(q > p for p, q in zip(a.mach, a.mach[1:])), f"{name}: mach must increase")
-    seen = {}
+        need(all(q > p for p, q in pairwise(a.mach)), f"{name}: mach must increase")
+    seen: dict[tuple[str, str], str] = {}
     for lim in c.path_constraints.limits:
         need(lim.phases, f"limit '{lim.id}' names no phases")
         for p in lim.phases:

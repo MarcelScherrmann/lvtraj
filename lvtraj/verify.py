@@ -106,7 +106,7 @@ def interval_peaks(frame, f, heat_k, d):
     for k in range((len(d.s) - 1) // 2):
         flown = _fly_interval(f, d, k, node(d, k))
         samples = [path_quantities(frame, f, heat_k, flown.sol(t), *control(d, k, x))
-                   for x, t in zip(PEAK_SAMPLES, flown.t[0] + PEAK_SAMPLES * (flown.t[-1] - flown.t[0]))]
+                   for x, t in zip(PEAK_SAMPLES, flown.t[0] + PEAK_SAMPLES * (flown.t[-1] - flown.t[0]), strict=True)]
         peaks.append({quantity: max(abs(sample[quantity]) for sample in samples) for quantity in samples[0]})
     return {quantity: np.array([peak[quantity] for peak in peaks]) for quantity in peaks[0]}
 

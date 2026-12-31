@@ -74,9 +74,8 @@ def test_two_physics_implementations_agree(name):
     mis = Mission(config.load(CASE), log=quiet)
     f, g = mis.phase(name).rhs, mis.np_rhs(name)
     for r, v, b, th in random_states():
-        def both(m):
-            return np.array(f(r, v, m, b, th)[0]).ravel(), g(np.r_[r, v, m], b, th)
-        (a1, a2), (g1, g2) = both(4e4), both(1e30)               # the huge mass leaves gravity and frame terms only
+        (a1, a2), (g1, g2) = ((np.array(f(r, v, mass, b, th)[0]).ravel(), g(np.r_[r, v, mass], b, th))
+                              for mass in (4e4, 1e30))               # the huge mass leaves gravity and frame terms only
         assert np.linalg.norm(g1[3:6] - g2[3:6]) < 1e-8
         s1, s2 = a1[3:6] - g1[3:6], a2[3:6] - g2[3:6]
         assert np.linalg.norm(s1 - s2) <= 5e-3 * np.linalg.norm(s2) + 1e-6

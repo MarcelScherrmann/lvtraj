@@ -25,12 +25,13 @@ def check_py(rel):
 
 def check_xml(files):
     sys.path.insert(0, str(ROOT))
+    from lxml import etree
     from lvtraj import config
     errs = []
     for f in files:
         try:
             config.load(ROOT / f)
-        except Exception as e:                           # ConfigError, or a parse error from lxml
+        except (config.ConfigError, etree.XMLSyntaxError) as e:
             errs.append(f"{f}: {type(e).__name__}: {e}")
     return errs
 

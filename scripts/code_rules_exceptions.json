@@ -1,7 +1,6 @@
 {
  ".claude/hooks/check_edit.py": {
   "comment": [
-   "ConfigError, or a parse error from lxml",
    "outside the repository"
   ],
   "name": [
@@ -433,8 +432,6 @@
    "NLP.solve.v",
    "NLP.solve.w",
    "NLP.var.a",
-   "NLP.var.lb",
-   "NLP.var.ub",
    "NLP.var.x",
    "NLP.var.x0",
    "Phase.T",
@@ -523,7 +520,6 @@
    "Mission.interval_peaks.d",
    "Mission.interval_peaks.n",
    "Mission.phase.a",
-   "Mission.phase.b",
    "Mission.phase.dn",
    "Mission.phase.k",
    "Mission.phase.pc",
@@ -734,12 +730,6 @@
    "propagate_phase.y0"
   ]
  },
- "pyproject.toml": {
-  "comment": [
-   "Errors only (syntax, undefined names, unused imports/variables). No style rules and no formatter:",
-   "the existing code is dense on purpose."
-  ]
- },
  "scripts/diff_results.py": {
   "comment": [
    "output of `solve`: one mode only, by design"
@@ -801,9 +791,6 @@
   "name": [
    "solutions.get.e",
    "solve.a"
-  ],
-  "suppression": [
-   "noqa: E402"
   ]
  },
  "tests/reference.py": {
@@ -829,15 +816,8 @@
    "flow.d",
    "flow.h",
    "flow.p",
-   "fly_intervals.b",
-   "fly_intervals.control.b",
-   "fly_intervals.control.z",
    "fly_intervals.d",
    "fly_intervals.i",
-   "fly_intervals.t",
-   "fly_intervals.th",
-   "fly_intervals.x",
-   "fly_intervals.y",
    "geodetic_height.n",
    "geodetic_height.p",
    "geodetic_height.x",
@@ -908,7 +888,6 @@
    "test_two_physics_implementations_agree.a1",
    "test_two_physics_implementations_agree.a2",
    "test_two_physics_implementations_agree.b",
-   "test_two_physics_implementations_agree.both.m",
    "test_two_physics_implementations_agree.f",
    "test_two_physics_implementations_agree.g",
    "test_two_physics_implementations_agree.g1",

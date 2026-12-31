@@ -58,7 +58,7 @@ ERRORS = {
     "5 kg gained at return links": ("problem.py", "mass(a, -1) - mass(b, 0), scale", "mass(a, -1) - mass(b, 0) + 5, scale"),
     "descent aero table in ascent": ("problem.py", "s1.engine_count, s1.aero_ascent", "s1.engine_count, s1.aero_descent"),
     "longitude sign in report": ("report.py", "t + s * d.T, la, lo, h,", "t + s * d.T, la, -lo, h,"),
-    "report shows the smallest peak": ("report.py", "n = max(peak, key=peak.get)", "n = min(peak, key=peak.get)"),
+    "report shows the smallest peak": ("report.py", "n = max(peak, key=", "n = min(peak, key="),
     "wrong ratio of specific heats": ("models.py", "GAMMA = 287.05287, 1.4", "GAMMA = 287.05287, 1.2"),
     "J2 halved in both versions": ("models.py", "J2 = 1.08262982e-3", "J2 = 0.54131491e-3"),
     "G0 wrong in both versions": ("models.py", "G0 = 9.80665", "G0 = 10.0"),
@@ -77,8 +77,8 @@ ERRORS = {
 
 
 def run(name):
-    with tempfile.TemporaryDirectory(prefix="lvtraj_inject_") as tmp:
-        tmp = Path(tmp)
+    with tempfile.TemporaryDirectory(prefix="lvtraj_inject_") as folder:
+        tmp = Path(folder)
         for d in ("lvtraj", "tests", "configs", "docs"):
             shutil.copytree(ROOT / d, tmp / d, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy(ROOT / "pyproject.toml", tmp)

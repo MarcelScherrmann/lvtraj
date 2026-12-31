@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tokenize
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 EXCEPTIONS = "scripts/code_rules_exceptions.json"
@@ -75,8 +76,9 @@ def bound_names(node):
         yield node.asname
 
 
-def short_names(node, scope="", defined=frozenset()):
+def short_names(node: Any, scope="", defined=frozenset()):
     """(line, scope and name) of every name of one or two letters that no surrounding docstring defines as `name`."""
+    child: Any
     for child in ast.iter_child_nodes(node):
         for name in bound_names(child):
             if len(name.strip("_")) <= 2 and name not in SHORT_NAMES_KNOWN_EVERYWHERE | defined:
@@ -118,7 +120,8 @@ def load_exceptions():
 
 def check(names, exceptions):
     """Print every violation that is not an exception. Returns their number and the exceptions that are still needed."""
-    count, needed = 0, {}
+    count = 0
+    needed: dict[str, dict[str, set[str]]] = {}
     for name in sorted(names):
         if Path(name).suffix not in {".md", *COMMENTS}:
             continue

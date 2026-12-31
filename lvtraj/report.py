@@ -23,7 +23,8 @@ def iip(frame, r, v):
     w = np.array([0, 0, M.OMEGA])
     V = frame.C @ v + np.cross(w, R)
     d, h = np.linalg.norm(R), np.cross(R, V)
-    rs = np.linalg.norm(M.geodetic_to_ecef(*M.ecef_to_geodetic(R)[:2], 0.0))
+    lat_deg, lon_deg, _ = M.ecef_to_geodetic(R)
+    rs = np.linalg.norm(M.geodetic_to_ecef(lat_deg, lon_deg, 0.0))
     if d <= rs:
         return M.ecef_to_geodetic(R)[:2]
     ev = np.cross(V, h) / M.MU - R / d
@@ -115,7 +116,7 @@ def summary(res, H):
         if not used:
             continue
         peak = {n: res.peaks[n][x.quantity] for n in used}
-        n = max(peak, key=peak.get)
+        n = max(peak, key=lambda phase: peak[phase])
         limits.append(dict(id=x.id, quantity=x.quantity, limit=x.value, peak=peak[n], peak_phase=n,
                            active=peak[n] > 0.995 * x.value, payload_gain_per_percent_kg=price[x.id]))
     covered = {(x.quantity, n) for x in c.path_constraints.limits for n in x.phases}
@@ -176,7 +177,7 @@ def plot(res, H, out):
               ("q_Pa", 1e3, "Dynamic pressure [kPa]"), ("heat_flux_W_m2", 1e3, "Stagnation heat flux [kW/m²]"),
               ("axial_accel_g", 1, "Sensed axial acceleration [g]"), ("pitch_deg", 1, "Body-axis pitch [deg]")]
     fig, axs = plt.subplots(4, 2, figsize=(10, 11), sharex=True)
-    for ax, (k, sc, lab) in zip(axs.flat, panels):
+    for ax, (k, sc, lab) in zip(axs.flat, panels, strict=False):
         for name, c, ns in _groups(H):
             ax.plot(cat(ns, "t_s"), cat(ns, k) / sc, color=c, label=name)
             for x in res.cfg.path_constraints.limits:
@@ -202,7 +203,7 @@ def write(res, out):
         w = csv.writer(f)
         w.writerow(COLS)
         for h in H.values():
-            w.writerows(zip(*[h[c] for c in COLS]))
+            w.writerows(zip(*[h[c] for c in COLS], strict=True))
     plot(res, H, out)
     return s
 
@@ -231,7 +232,7 @@ def plot_compare(rows, out, name):
     y = np.arange(len(rows))[::-1]
     v = [r["payload_kg"] / 1e3 for r in rows]
     ax.barh(y, v, height=0.5, color=BLUE)
-    for a, b in zip(y, v):
+    for a, b in zip(y, v, strict=True):
         ax.text(b + 0.01 * max(v), a, f"{b:.1f} t", va="center")
     ax.set_yticks(y, [r["mode"] for r in rows]), ax.grid(False), ax.set_xticks([])
     ax.spines[:].set_visible(False)
