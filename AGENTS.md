@@ -48,7 +48,9 @@ uv run ruff check .                                                # error rules
 10. **Invented data only.** Never commit real vehicle or company data. Example data stays invented.
 11. **Ask first** before adding a dependency, pushing, or changing an existing line in a protected file (baseline, tests, CI,
     settings, check scripts; `scripts/protected_changes.py`). Such a change gets its own commit.
-12. **One topic per branch, small commits.** Update docs and `CHANGELOG.md` in the same commit as the change.
+12. **The code is the documentation.** Names explain themselves, with unit or frame. `scripts/code_rules.py` enforces the
+    rules for names, comments and Markdown; its list of exceptions may only shrink.
+13. **One topic per branch, small commits.** Update docs and `CHANGELOG.md` in the same commit as the change.
 
 ## Architecture map
 

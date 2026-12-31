@@ -15,6 +15,7 @@ Format: one section per version, newest first. Payload changes to the baseline a
 - ruff added as a dev dependency (error rules only, no formatter).
 - Fixed the five ruff findings present at 0.1.0 and removed their filter from the edit hook (#4). Separation time in
   `report.histories` is now computed from the phase durations before the loop.
+- `scripts/code_rules.py` checks names, comments and Markdown in CI and after every edit (#28).
 - CI on GitHub Actions: ruff, the full test suite, and the example case compared with `docs/baseline.json` (#6).
 - `scripts/diff_results.py` now also fails when a recovery mode is missing.
 - Changes to protected files are listed in CI, and Claude Code asks before editing them (#28).
