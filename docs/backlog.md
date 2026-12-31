@@ -5,9 +5,6 @@
 Confirmed against the code at 0.1.0 unless marked otherwise. Items with a GitHub issue number (`#n`) are agreed
 with the owner and to be worked on; the issue holds the plan.
 
-- [ ] **Hard-coded duration bounds** (#1) in `Mission.phase` break rule 1: `rise` 0.5-60 s, `ascent` 20-400 s, S2 burns
-      5-900 s, `flip` upper 120 s, `coast` 5-1200 s, `aero` 5-600 s. Downrange `flip` sits at 120 s in the baseline
-      (and at the second site); flip and coast are both unpowered, so the effect should be small (unverified).
 - [ ] **`config.with_mode` does not re-run `_check`**, so `compare` on a file set to `expendable` skips the burn
       checks (confirmed: an expendable file with 20 entry engines loads and runs as rtls).
 - [ ] **`sweep` passes values as floats**, so integer inputs such as `stage1/engine_count` fail XSD validation

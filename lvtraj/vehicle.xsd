@@ -15,6 +15,8 @@
     <xs:element name="ref_area_m2" type="pos"/><xs:element name="cn_alpha_per_rad" type="nonneg"/>
     <xs:element name="mach" type="list"/><xs:element name="ca" type="list"/>
   </xs:all></xs:complexType>
+  <xs:complexType name="duration"><xs:all>
+    <xs:element name="min_duration_s" type="pos"/><xs:element name="max_duration_s" type="pos"/></xs:all></xs:complexType>
   <xs:complexType name="burn"><xs:all>
     <xs:element name="engines" type="xs:positiveInteger"/><xs:element name="throttle_max" type="frac"/>
     <xs:element name="min_duration_s" type="pos"/><xs:element name="max_duration_s" type="pos"/><xs:element name="drag_factor" type="nonneg"/>
@@ -64,10 +66,19 @@
       <xs:element name="pad_latitude_deg" type="lat"/><xs:element name="pad_longitude_deg" type="lon"/>
       <xs:element name="pad_altitude_m" type="xs:double"/>
       <xs:element name="recovery_hardware_kg" type="nonneg"/><xs:element name="landing_reserve_kg" type="nonneg"/>
-      <xs:element name="min_flip_s" type="pos"/><xs:element name="max_attitude_rate_deg_s" type="pos"/>
+      <xs:element name="max_attitude_rate_deg_s" type="pos"/>
       <xs:element name="max_alpha_deg" type="pos"/>
       <xs:element name="touchdown_speed_m_s" type="pos"/><xs:element name="max_landing_tilt_deg" type="pos"/>
       <xs:element name="boostback" type="burn"/><xs:element name="entry" type="burn"/><xs:element name="landing" type="burn"/>
+    </xs:all></xs:complexType></xs:element>
+    <xs:element name="phase_durations"><xs:complexType><xs:all>
+      <xs:element name="rise" type="duration"/>
+      <xs:element name="ascent" type="duration"/>
+      <xs:element name="s2_burn1" type="duration"/>
+      <xs:element name="s2_burn2" type="duration"/>
+      <xs:element name="flip" type="duration"/>
+      <xs:element name="coast" type="duration"/>
+      <xs:element name="aero" type="duration"/>
     </xs:all></xs:complexType></xs:element>
     <!-- Upper limits per phase. A phase without a limit for a quantity is unconstrained in it and reported as such. -->
     <xs:element name="path_constraints"><xs:complexType><xs:sequence>

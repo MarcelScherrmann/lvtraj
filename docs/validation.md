@@ -29,8 +29,8 @@ example 23129 / 16185 / 11285 kg (expendable / downrange / rtls), second site 18
 | `guess_meco_fpa_deg` 30 and 50 | within 3 kg (2026-12-28: identical) | `scripts/validate_change.py` |
 | Mesh error | `numerics/mesh_tol_m` (5 m in the example), else `SolveError` | `Mission.solve` |
 | Path limit exceeded between mesh points | `numerics/limit_tol_percent` (0.5 % in the example), else `SolveError` | `Mission.solve`, `test_path_limits` |
-| Open-loop touchdown position | < 200 m (test); baseline 19 m downrange, 65 m rtls | `test_open_loop_flight` |
-| Open-loop insertion velocity | < 0.5 m/s (test); baseline 0.01-0.15 m/s | `test_open_loop_flight` |
+| Open-loop touchdown position | < 200 m (test); baseline 10 m downrange, 66 m rtls | `test_open_loop_flight` |
+| Open-loop insertion velocity | < 0.5 m/s (test); baseline 0.01-0.02 m/s | `test_open_loop_flight` |
 | Reported peak versus limit | <= 1.005 x limit | `test_path_limits` |
 
 Open-loop errors are dominated by mesh density: with `mesh_scale=2` the rtls touchdown error falls from 65 m to 4 m.
@@ -118,8 +118,9 @@ temporary XML (pytest `tmp_path`). Do not add case files to `configs/` without t
 ## Plausibility checks on a result
 
 1. **Phase durations against bounds** ([formulation phase table](formulation.md#phase-table-missionphase)). In the
-   baseline, downrange `flip` sits at its hard-coded 120 s upper bound, and rtls `flip` sits at `min_flip_s` = 12 s.
-   Any other phase at a bound needs an explanation.
+   baseline, rtls `flip` sits at its lower bound of 12 s, and downrange `flip` at the second site at its upper bound of
+   120 s. In downrange the split between `flip` and `coast` is arbitrary: 12.7 s or 119.9 s of flip change payload by
+   0.2 kg. Any other phase at a bound needs an explanation.
 2. **Active limits** and their payload value (`summary.json` `limits`). A limit that becomes active or inactive is a
    change to explain.
 3. **`unconstrained_peaks`**: quantities in phases without a limit. Baseline rtls: S2 coast q-alpha 5.2 kPa deg, ascent

@@ -238,7 +238,7 @@ def test_phase_durations(sol):
     c, p = sol.cfg, sol.phases
     assert p["s2_coast"].T == pytest.approx(c.ascent.separation_coast_s, abs=1e-3)
     if "flip" in p:
-        assert p["flip"].T >= c.recovery.min_flip_s - 0.01
+        assert p["flip"].T >= c.phase_durations.flip.min_duration_s - 0.01
     for name in ("boostback", "entry", "landing"):
         if name in p:
             burn = getattr(c.recovery, name)

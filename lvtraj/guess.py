@@ -132,7 +132,7 @@ class Guess:
             b1 = unit(to - (to @ u0) * u0)
         else:
             b1 = -unit(y[3:6])
-        Tf = max(R.min_flip_s, np.arccos(np.clip(b0 @ b1, -1, 1)) / rate)
+        Tf = max(self.c.phase_durations.flip.min_duration_s, np.arccos(np.clip(b0 @ b1, -1, 1)) / rate)
         out["flip"], y, _ = fly(self.rhs_for("flip"), y, Tf, lambda t, s: (slerp(b0, b1, t / Tf, u0), 0.0))
         fc = self.rhs_for("coast")
         down = lambda alt: _descending(lambda s: self.h(s[:3]) - alt)
