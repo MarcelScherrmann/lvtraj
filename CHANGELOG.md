@@ -22,6 +22,7 @@ Format: one section per version, newest first. Payload changes to the baseline a
   `report.histories` is now computed from the phase durations before the loop.
 - The injected errors run in CI, weekly and when physics, solver or tests change, with a time limit per error (#28).
 - More ruff rules, mypy, and a test for the imports between modules (#28). Results are unchanged.
+- Property tests check both dynamics at random states and sites against laws of mechanics (#28).
 - `scripts/code_rules.py` checks names, comments and Markdown in CI and after every edit (#28).
 - CI on GitHub Actions: ruff, the full test suite, and the example case compared with `docs/baseline.json` (#6).
 - `scripts/diff_results.py` now also fails when a recovery mode is missing.

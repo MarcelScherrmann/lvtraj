@@ -30,7 +30,8 @@ BASELINE_TEST = "test_payload_matches_baseline"
 UNSOLVED = "case does not solve|SolveError|GuessError"
 REJECTED_BY_THE_TOOL = r"after \d+ refinements: mesh error"
 OWN_CHECK = "the check with the second dynamics in Mission.solve"
-FAST_TESTS = (("tests/test_ocp.py", "tests/test_lvtraj.py"), ("-k", "not price and not infeasible and not injected"))
+FAST_TESTS = (("tests/test_ocp.py", "tests/test_physics_properties.py", "tests/test_lvtraj.py"),
+              ("-k", "not price and not infeasible and not injected"))
 SOLUTION_TESTS = (("tests/test_solution.py",), ())
 TIME_LIMIT_S = 25 * 60
 
@@ -77,6 +78,7 @@ ERRORS = {
     "J2 halved in both versions": ("models.py", "J2 = 1.08262982e-3", "J2 = 0.54131491e-3"),
     "G0 wrong in both versions": ("models.py", "G0 = 9.80665", "G0 = 10.0"),
     "J2 sign, NLP only": ("models.py", "j = 1.5 * J2", "j = -1.5 * J2"),
+    "rotation reversed in the south": ("models.py", "self.w = OMEGA * self.k", "self.w = OMEGA * self.k * np.sign(la)"),
     "no Coriolis, NLP only": ("models.py", "fict = -2 * ca.cross(w, v)", "fict = 0 * ca.cross(w, v)"),
     "Earth rotation halved": ("models.py", "OMEGA = 7.292115e-5", "OMEGA = 3.6460575e-5"),
     "US76 lapse rate": ("models.py", "-6.5, 0, 1, 2.8", "-6.5, 0, 1, 3.4"),
