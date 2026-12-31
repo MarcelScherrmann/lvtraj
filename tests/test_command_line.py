@@ -11,7 +11,7 @@ from lvtraj.problem import LOG, Mission
 
 @pytest.fixture
 def unsolvable(monkeypatch):
-    def solve(*_, **__):
+    def solve(*_, **_options):
         LOG.info("first iterations")
         raise SolveError("no solution")
     monkeypatch.setattr(Mission, "solve", solve)
