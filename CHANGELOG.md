@@ -4,6 +4,7 @@ Format: one section per version, newest first. Payload changes to the baseline a
 
 ## Unreleased
 
+- `scripts/check.py` runs everything CI checks; CI calls the same script (#28).
 - Agent documentation: `AGENTS.md` rewritten; `docs/` (architecture, formulation, validation, decisions, backlog);
   `.claude/` rules, skills, physics-reviewer agent, settings and edit hook.
 - `scripts/diff_results.py` and `docs/baseline.json` (example and second-site baselines, recorded 2026-12-28).
