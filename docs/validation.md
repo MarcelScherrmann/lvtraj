@@ -25,8 +25,8 @@ example 23129 / 16185 / 11285 kg (expendable / downrange / rtls), second site 18
 | Check | Threshold | Source |
 |---|---|---|
 | Payload versus baseline, unintended change | 5 kg; explain anything above | owner, `test_payload_matches_baseline` |
-| `--set numerics/mesh_scale=2` | within about 3 kg of baseline (2026-12-28: +0 / -2 / +1 kg) | owner |
-| `guess_meco_fpa_deg` 30 and 50 | within about 3 kg (2026-12-28: identical) | owner |
+| `--set numerics/mesh_scale=2` | within 3 kg of the example result (2026-12-28: +0 / -2 / +1 kg) | `scripts/validate_change.py` |
+| `guess_meco_fpa_deg` 30 and 50 | within 3 kg (2026-12-28: identical) | `scripts/validate_change.py` |
 | Mesh error | `numerics/mesh_tol_m` (5 m in the example), else `SolveError` | `Mission.solve` |
 | Path limit exceeded between mesh points | `numerics/limit_tol_percent` (0.5 % in the example), else `SolveError` | `Mission.solve`, `test_path_limits` |
 | Open-loop touchdown position | < 200 m (test); baseline 19 m downrange, 65 m rtls | `test_open_loop_flight` |
@@ -42,7 +42,7 @@ that changes quickly between collocation points.
 `.github/workflows/ci.yml` runs `scripts/check.py` on every pull request and on `main`, one job
 per check: `lint`, `test` and `baseline`. The comparison table is in the run summary; `summary.json`,
 trajectories and plots are kept for 30 days as the artifact `baseline-results`. CI does not run the mesh, guess and
-second-site checks, so the `validate-change` procedure still applies to solver and physics changes.
+second-site checks, so run `scripts/validate_change.py` for solver and physics changes.
 On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg.
 
 ## What the tests check

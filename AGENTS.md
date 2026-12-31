@@ -21,6 +21,7 @@ uv run lvtraj solve configs/generic_rtls.xml --out results/rtls    # smoke test,
 uv run lvtraj compare configs/generic_rtls.xml --out results       # all three modes, about 40 s
 uv run python scripts/diff_results.py results                      # compare with docs/baseline.json
 uv run python scripts/diff_results.py before/ after/               # compare two result folders
+uv run --locked python scripts/validate_change.py                   # mesh, guess and second site, about 8 min
 uv run python scripts/inject_errors.py                             # do the tests notice errors? about 20 min
 uv run --locked python scripts/check.py lint                       # ruff, code rules, types; a few seconds
 ```
@@ -99,8 +100,7 @@ A change is done when all of these hold:
 
 1. `uv run --locked python scripts/check.py` passes, with test bounds and tolerances unchanged.
 2. Every payload change above 5 kg is intended and explained.
-3. For solver or physics changes: the mesh and guess checks in [docs/validation.md](docs/validation.md) hold, and the
-   second-site case is diffed with `--case second_site`.
+3. For solver or physics changes: `uv run --locked python scripts/validate_change.py` passes.
 4. `histories.png` has been looked at, and phase durations have been checked against their bounds.
 5. `git diff` shows no unrelated change. The docs, the backlog and `CHANGELOG.md` are updated in the same commit.
 6. The before and after report (rule 8) is given to the owner.
