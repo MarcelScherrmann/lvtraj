@@ -79,7 +79,7 @@ ERRORS = {
 def run(name):
     with tempfile.TemporaryDirectory(prefix="lvtraj_inject_") as tmp:
         tmp = Path(tmp)
-        for d in ("lvtraj", "tests", "configs", "docs"):
+        for d in ("lvtraj", "tests", "configs", "docs", "scripts"):
             shutil.copytree(ROOT / d, tmp / d, ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copy(ROOT / "pyproject.toml", tmp)
         if name:

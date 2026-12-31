@@ -17,6 +17,7 @@ Format: one section per version, newest first. Payload changes to the baseline a
   `report.histories` is now computed from the phase durations before the loop.
 - CI on GitHub Actions: ruff, the full test suite, and the example case compared with `docs/baseline.json` (#6).
 - `scripts/diff_results.py` now also fails when a recovery mode is missing.
+- `scripts/validate_change.py` checks mesh, starting guess and second launch site with one command (#28).
 - Changes to protected files are listed in CI, and Claude Code asks before editing them (#28).
 - Tests check the boundary conditions, links and limits of the solution in all recovery modes against independent formulas
   (`tests/test_solution.py`, `tests/reference.py`), and payload against the baseline. The comparison of the two physics
