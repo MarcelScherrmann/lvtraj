@@ -83,7 +83,8 @@ def main(argv=None):
     if unknown:
         parser.error(f"unknown check {', '.join(unknown)}; choose from: {', '.join(names)}")
 
-    results, example_kg = [], None
+    results: list[bool] = []
+    example_kg: dict[str, float | Exception] = {}
     if "example" in selected or set(selected) & set(sensitivity_checks):
         example_kg = solved_payloads_kg({})
         results.append(agrees("example", example_kg, recorded_payloads_kg("example"), BASELINE_TOLERANCE_KG))
