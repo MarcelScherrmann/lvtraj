@@ -4,7 +4,7 @@ import time
 import numpy as np
 import casadi as ca
 from . import models as M
-from .ocp import NLP, Phase, SolveError
+from .ocp import NLP, SCALE_R, SCALE_V, Phase, SolveError
 from .guess import Guess
 from . import verify
 
@@ -12,6 +12,7 @@ ASCENT = ["rise", "ascent", "s2_coast", "s2_burn1", "s2_burn2"]
 RETURN = ["flip", "boostback", "coast", "entry", "aero", "landing"]
 _K = dict(rise=3, ascent=36, s2_coast=3, s2_burn1=10, s2_burn2=22, flip=8, boostback=12, coast=24, entry=8,
           aero=24, landing=14)
+LANDING_R, LANDING_V = 1e3, 1e2                  # m, m/s: touchdown needs tighter scaling than the flight
 
 
 @dataclass
@@ -34,6 +35,11 @@ class Mission:
         self.s1_dry = s1.dry_mass_kg + (r.recovery_hardware_kg if rec else 0)
         self.s1_end = self.s1_dry + s1.residual_kg + (r.landing_reserve_kg if rec else 0)
         self.s2_wet = s2.dry_mass_kg + s2.propellant_kg + s2.fairing_mass_kg
+        # NLP scales [kg], taken from the vehicle: a scaled mass is of order 1 for any vehicle size
+        self.scale_stack = self.s1_dry + s1.propellant_kg + self.s2_wet
+        self.scale_s2 = self.s2_wet
+        self.scale_s1 = self.s1_end
+        self.scale_payload = 0.1 * self.s2_wet                   # also scales the objective
         self.pad = (self.fr.to_enu(r.pad_latitude_deg, r.pad_longitude_deg, r.pad_altitude_m)
                     if self.mode == "rtls" else None)
         self._rhs = {}
@@ -65,18 +71,18 @@ class Mission:
         th1, th2 = self.c.stage1.engine.throttle_min, self.c.stage2.engine.throttle_min
         up = dict(rate_max=a.max_attitude_rate_deg_s * deg)
         dn = dict(rate_max=r.max_attitude_rate_deg_s * deg,
-                  h_min=r.pad_altitude_m if self.mode == "rtls" else 0.0, branch="return", mass_scale=1e4)
+                  h_min=r.pad_altitude_m if self.mode == "rtls" else 0.0, branch="return", mass_scale=self.scale_s1)
         aft = dict(alpha_max_deg=r.max_alpha_deg, aft=True)
         burn = lambda b: dict(throttle=(th1, b.throttle_max), T=(b.min_duration_s, b.max_duration_s))
         if name == "rise":
-            return Phase(**k, mass_scale=1e5, T=(0.5, 60), throttle=(1, 1), b_fixed=np.array([0, 0, 1.0]))
+            return Phase(**k, mass_scale=self.scale_stack, T=(0.5, 60), throttle=(1, 1), b_fixed=np.array([0, 0, 1.0]))
         if name == "ascent":
-            return Phase(**k, mass_scale=1e5, T=(20, 400), throttle=(th1, 1), alpha_max_deg=a.max_alpha_deg,
-                         **up)
+            return Phase(**k, mass_scale=self.scale_stack, T=(20, 400), throttle=(th1, 1),
+                         alpha_max_deg=a.max_alpha_deg, **up)
         if name == "s2_coast":
-            return Phase(**k, mass_scale=1e4, T=(a.separation_coast_s,) * 2, **up)
+            return Phase(**k, mass_scale=self.scale_s2, T=(a.separation_coast_s,) * 2, **up)
         if name in ("s2_burn1", "s2_burn2"):
-            return Phase(**k, mass_scale=1e4, T=(5, 900), throttle=(th2, 1), **up)
+            return Phase(**k, mass_scale=self.scale_s2, T=(5, 900), throttle=(th2, 1), **up)
         if name == "flip":
             return Phase(**k, T=(r.min_flip_s, 120), **dn)
         if name == "coast":
@@ -96,66 +102,73 @@ class Mission:
         c, fr = self.c, self.fr
         P = NLP()
         d = {n: P.add(self.phase(n), guess[n]) for n in names}
-        S = dict(r=1e5, v=1e3)
-        at = lambda n, k, j: d[n][k][:, j]
-
-        def link(a, b, axis=True):
-            for k in ("r", "v") + (("b",) if axis else ()):
-                P.con(f"link {a}>{b} {k}", at(a, k, -1) - at(b, k, 0))
+        # end values of a phase in SI units; j = 0 or -1
+        pos = lambda n, j: d[n]["r"][:, j] * SCALE_R
+        vel = lambda n, j: d[n]["v"][:, j] * SCALE_V
+        axis = lambda n, j: d[n]["b"][:, j]
         mass = lambda n, j: d[n]["m"][j] * d[n]["p"].mass_scale
+
+        def link(a, b):
+            P.con(f"link {a}>{b} r", pos(a, -1) - pos(b, 0), scale=SCALE_R)
+            P.con(f"link {a}>{b} v", vel(a, -1) - vel(b, 0), scale=SCALE_V)
+            P.con(f"link {a}>{b} b", axis(a, -1) - axis(b, 0))
         if "rise" in d:
-            pay = P.var("payload", (1, 1), 0, np.inf, payload0 / 1e4) * 1e4
+            pay = P.var("payload", (1, 1), 0, np.inf, payload0 / self.scale_payload) * self.scale_payload
             stack2 = self.s2_wet + pay
-            P.con("pad position", at("rise", "r", 0)), P.con("pad velocity", at("rise", "v", 0))
-            P.con("lift-off mass", (mass("rise", 0) - (self.s1_dry + c.stage1.propellant_kg + stack2)) / 1e5)
-            P.con("vertical rise", at("rise", "r", -1)[2] * 1e2 - c.ascent.vertical_rise_m / 1e3)
+            P.con("pad position", pos("rise", 0), scale=SCALE_R)
+            P.con("pad velocity", vel("rise", 0), scale=SCALE_V)
+            P.con("lift-off mass", mass("rise", 0) - (self.s1_dry + c.stage1.propellant_kg + stack2),
+                  scale=self.scale_stack)
+            P.con("vertical rise", pos("rise", -1)[2] - c.ascent.vertical_rise_m, scale=1e3)
             link("rise", "ascent")
-            P.con("mass rise>ascent", (mass("rise", -1) - mass("ascent", 0)) / 1e5)
+            P.con("mass rise>ascent", mass("rise", -1) - mass("ascent", 0), scale=self.scale_stack)
             link("ascent", "s2_coast"), link("s2_coast", "s2_burn1"), link("s2_burn1", "s2_burn2")
             P.con("mass s2", ca.vertcat(mass("s2_coast", 0) - stack2, mass("s2_burn1", 0) - mass("s2_coast", -1),
-                                        mass("s2_burn2", 0) - mass("s2_burn1", -1) + c.stage2.fairing_mass_kg) / 1e4)
+                                        mass("s2_burn2", 0) - mass("s2_burn1", -1) + c.stage2.fairing_mass_kg),
+                  scale=self.scale_s2)
             o = d["s2_burn1"]["o"]
             P.con("fairing heat flux", 0.5 * o["rho"][-1] * o["V"][-1] ** 3 / c.ascent.fairing_heat_flux_W_m2,
                   -np.inf, 1)
-            P.con("s2 residual", (mass("s2_burn2", -1) - (c.stage2.dry_mass_kg + c.stage2.residual_kg + pay)) / 1e4,
-                  0, np.inf)
+            P.con("s2 residual", mass("s2_burn2", -1) - (c.stage2.dry_mass_kg + c.stage2.residual_kg + pay),
+                  0, np.inf, scale=self.scale_s2)
             # insertion at perigee (any point for a circular orbit)
-            R = at("s2_burn2", "r", -1) * 1e5 + fr.R0
-            v = at("s2_burn2", "v", -1) * 1e3 + ca.cross(ca.DM(fr.w), R)
+            R = pos("s2_burn2", -1) + fr.R0
+            v = vel("s2_burn2", -1) + ca.cross(ca.DM(fr.w), R)
             rp, ra = M.RE + c.orbit.perigee_km * 1e3, M.RE + c.orbit.apogee_km * 1e3
             vp = np.sqrt(M.MU * (2 / rp - 2 / (rp + ra)))
             H = ca.cross(R, v)
-            P.con("insertion radius", (ca.sqrt(ca.dot(R, R)) - rp) / 1e5)
-            P.con("insertion speed", (ca.sqrt(ca.dot(v, v)) - vp) / 1e3)
-            P.con("insertion flight path", ca.dot(R, v) / (rp * 1e3))
+            P.con("insertion radius", ca.sqrt(ca.dot(R, R)) - rp, scale=SCALE_R)
+            P.con("insertion speed", ca.sqrt(ca.dot(v, v)) - vp, scale=SCALE_V)
+            P.con("insertion flight path", ca.dot(R, v), scale=rp * SCALE_V)
             P.con("inclination", ca.dot(H, fr.k) / ca.sqrt(ca.dot(H, H)) - np.cos(np.radians(c.orbit.inclination_deg)))
             s1_sep = mass("ascent", -1) - stack2
             if fixed_meco is not None:
-                P.con("fixed MECO", (s1_sep - fixed_meco) / 1e4)
+                P.con("fixed MECO", s1_sep - fixed_meco, scale=self.scale_s1)
             elif not self.back:
-                P.con("s1 residual", (s1_sep - self.s1_end) / 1e4, 0, np.inf)
-            P.obj -= pay / 1e4
+                P.con("s1 residual", s1_sep - self.s1_end, 0, np.inf, scale=self.scale_s1)
+            P.obj -= pay / self.scale_payload
         if "flip" in d:
             seq = [n for n in self.back]
             if "ascent" in d:
                 link("ascent", "flip")
-                P.con("mass s1", (mass("flip", 0) - s1_sep) / 1e4)
+                P.con("mass s1", mass("flip", 0) - s1_sep, scale=self.scale_s1)
             else:
                 y, b = fixed_sep
-                P.con("sep state", ca.vertcat(at("flip", "r", 0) - y[:3] / S["r"], at("flip", "v", 0) - y[3:6] / S["v"],
-                                              at("flip", "b", 0) - b))
-                P.obj += mass("flip", 0) / 1e4
+                P.con("sep position", pos("flip", 0) - y[:3], scale=SCALE_R)
+                P.con("sep velocity", vel("flip", 0) - y[3:6], scale=SCALE_V)
+                P.con("sep axis", axis("flip", 0) - b)
+                P.obj += mass("flip", 0) / self.scale_s1
             for a, b in zip(seq, seq[1:]):
                 link(a, b)
-                P.con(f"mass {a}>{b}", (mass(a, -1) - mass(b, 0)) / 1e4)
-            P.con("touchdown mass", (mass("landing", -1) - self.s1_end) / 1e4, 0, np.inf)
-            rf, vf, bf = (at("landing", k, -1) for k in "rvb")
-            u = M.up(fr, rf * 1e5)
+                P.con(f"mass {a}>{b}", mass(a, -1) - mass(b, 0), scale=self.scale_s1)
+            P.con("touchdown mass", mass("landing", -1) - self.s1_end, 0, np.inf, scale=self.scale_s1)
+            rf, vf, bf = pos("landing", -1), vel("landing", -1), axis("landing", -1)
+            u = M.up(fr, rf)
             if self.pad is not None:
-                P.con("landing site", (rf * 1e5 - self.pad) / 1e3)
+                P.con("landing site", rf - self.pad, scale=LANDING_R)
             else:
-                P.con("landing altitude", d["landing"]["o"]["h"][-1] / 1e3)
-            P.con("touchdown velocity", (vf * 1e3 + c.recovery.touchdown_speed_m_s * u) / 1e2)
+                P.con("landing altitude", d["landing"]["o"]["h"][-1], scale=LANDING_R)
+            P.con("touchdown velocity", vf + c.recovery.touchdown_speed_m_s * u, scale=LANDING_V)
             P.con("touchdown tilt", ca.dot(bf, u), np.cos(np.radians(c.recovery.max_landing_tilt_deg)), np.inf)
         self._pay = pay if "rise" in d else None
         return P
@@ -170,7 +183,8 @@ class Mission:
         pay = float(P.val(self._pay).item()) if self._pay is not None else None
         # multiplier -> payload gain in kg for relaxing the limit by 1 % (q-alpha is constrained squared)
         sq = {x.id: 2 if x.quantity == "q_alpha_Pa_deg" else 1 for x in self.c.path_constraints.limits}
-        st["payload_per_percent_kg"] = {i: v * sq[i] * 100 for i, v in P.price.items()}
+        if pay is not None:
+            st["payload_per_percent_kg"] = {i: v * sq[i] * self.scale_payload / 100 for i, v in P.price.items()}
         st["seconds"] = round(time.time() - t, 1)
         self.log(f"  {label:<22} {st['iterations']:4d} iterations  {st['seconds']:6.1f} s"
                  + (f"  payload {pay:8.1f} kg" if pay is not None else ""))

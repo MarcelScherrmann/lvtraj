@@ -72,8 +72,18 @@ is skipped without a message. All limits are pointwise; there is no integrated q
 - Free variables per column: `r, v, m, b, th`; one duration `T` per phase. Controls at midpoints are independent.
 - Defects, scaled state `x`, scaled derivative `f = dx * SCALE_T / scale`, `h = T * mesh`:
   `x_m - (x_0 + x_1)/2 - h/8 (f_0 - f_1) = 0` (`:hermite`) and `x_1 - x_0 - h/6 (f_0 + 4 f_m + f_1) = 0` (`:simpson`).
-- **Scaling** (`ocp`): `SCALE_R` 1e5 m, `SCALE_V` 1e3 m/s, `SCALE_T` 100 s, `Phase.mass_scale` (1e5 for `rise`,
-  `ascent`; 1e4 for S2 and return phases). `Mission.build` repeats 1e5 and 1e3 as literals: change both together.
+- **Scaling** (`ocp`): `SCALE_R` 1e5 m, `SCALE_V` 1e3 m/s, `SCALE_T` 100 s, and mass scales from the vehicle
+  (`Mission.__init__`), so a scaled mass is of order 1 for any vehicle size:
+
+  | Scale | Value | Used for |
+  |---|---|---|
+  | `scale_stack` | S1 dry + hardware + S1 propellant + S2 wet | `rise`, `ascent`, lift-off mass |
+  | `scale_s2` | S2 dry + propellant + fairing | S2 phases, S2 mass constraints |
+  | `scale_s1` | S1 mass required at the end | return phases, S1 mass constraints |
+  | `scale_payload` | 0.1 x S2 wet | payload variable and objective |
+
+  `Mission.build` writes constraints in SI units and passes the scale to `NLP.con`. Touchdown uses tighter scales
+  (`LANDING_R` 1 km, `LANDING_V` 100 m/s).
 - Variable bounds: `b` components in [-1.1, 1.1]; scaled mass >= 1e-3; throttle per `Phase.throttle`; `T` per
   `Phase.T`.
 
@@ -122,7 +132,7 @@ No alpha limit in `rise` (axis fixed vertical), S2 phases, `flip`, `boostback`, 
 - **S1 propellant**: expendable: separation mass >= `s1_end` (`s1 residual`). Recovery: touchdown mass >= `s1_end`.
 - **Landing**: rtls: final `r` = pad (ENU of `pad_*`). Downrange: final `h = 0`, position free. Final
   `v = -touchdown_speed_m_s * up`; `b.up >= cos(max_landing_tilt_deg)`.
-- **Objective**: minimise `-payload/1e4` plus smoothing `1e-5 * (sum abs(db)^2 / half-interval + K sum dth^2)`
+- **Objective**: minimise `-payload/scale_payload` plus smoothing `1e-5 * (sum abs(db)^2 / half-interval + K sum dth^2)`
   (`NLP.add`, [decision](decisions/0007-control-smoothing.md)).
 
 ### Sub-problems used for the guess (`Mission.solve`, `Mission.build`)
@@ -141,7 +151,7 @@ scaled violations.
 
 **Payload value of a limit** ("payload for +1 %"): `NLP.solve` sums `abs(lambda)` over every constraint whose name
 contains `:limit:`, grouped by the text after the last colon (the limit id; the prefix is not parsed);
-`Mission._run` multiplies by 100 (objective is payload/1e4, relaxation 1 %) and by 2 for `q_alpha` (squared
+`Mission._run` multiplies by `scale_payload / 100` (objective is payload/`scale_payload`, relaxation 1 %) and by 2 for `q_alpha` (squared
 constraint). For `axial_accel_g` the sum includes the lower bound.
 
 ## Mesh refinement and verification (`verify`, `Mission._refine`)

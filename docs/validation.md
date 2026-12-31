@@ -67,6 +67,8 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_touchdown` | site or zero height, velocity, tilt |
 | `test_phase_durations` | separation coast, minimum flip, burn durations |
 | `test_open_loop_flight` | open-loop insertion and touchdown errors |
+| `test_scaling_follows_the_vehicle` | ascent, return and joint NLP are identical for a vehicle with masses, thrusts and areas 100 times smaller, 1e-9 |
+| `test_similar_small_vehicle_solves_to_the_same_payload` | the same vehicle solved end to end, rtls, rel 1e-5 |
 | `test_payload_matches_baseline` | payload within 5 kg of [baseline.json](baseline.json) |
 
 **`tests/test_ocp.py`** checks the transcription (`ocp.NLP`) alone, on problems with known optimal solutions:
@@ -89,12 +91,13 @@ On 2026-12-28 the GitHub runner reproduced all three baseline payloads to 0.1 kg
 | `test_constants` | Earth constants, `G0`, `J2`, Sutton-Graves | whether the reference value itself suits the case |
 | `test_geodetic_round_trip` | ECEF/geodetic conversion, 1e-3 | |
 | `test_two_physics_implementations_agree` | `models.rhs` vs `verify.make_rhs`, 7 phases x 40 random states below 86 km: gravity and frame terms 1e-8 m/s2, sensed acceleration rel 5e-3 | errors in shared code (see below) |
-| `test_constraint_price_matches_finite_difference` | reported payload value of `return_q` and `return_q_alpha` vs +-1 % re-solves, rel 0.1 (slow) | other limits' values |
+| `test_constraint_price_matches_finite_difference` | reported payload value of `return_q` and `return_q_alpha` vs +-1 % re-solves, rel 0.04 (slow) | other limits' values |
 | `test_iip_matches_integration` | `report.iip` vs drag-free integration, < 1.5 km | |
 | `test_bad_input_fails` | 4 invalid inputs raise `ConfigError` | |
+| `test_injected_errors_still_match_the_code` | every entry of `scripts/inject_errors.py` matches the code once | |
 | `test_infeasible_limit_fails_loudly` | heat limit 500 W/m2 raises `SolveError` (slow) | |
 
-**Do the tests notice errors?** `uv run python scripts/inject_errors.py` applies 33 deliberate physics errors one at a
+**Do the tests notice errors?** `uv run python scripts/inject_errors.py` applies deliberate physics errors one at a
 time to a temporary copy and reports which test catches each. Run it after changing the tests, and add an entry with
 every new constraint. When a case no longer solves, the script says so: the solution tests have then checked nothing,
 and the error counts as caught only through another test. Last full run: 2026-12-28, all caught.

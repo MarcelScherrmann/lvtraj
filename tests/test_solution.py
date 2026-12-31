@@ -1,10 +1,15 @@
 """Checks every boundary condition and limit of the solved example case, in all recovery modes, against reference.py."""
+import dataclasses
 import json
+import re
+import casadi as ca
 import numpy as np
 import pytest
 import reference as ref
-from conftest import ROOT, solve
-from lvtraj import report
+from conftest import CASE, ROOT, solve
+from lxml import etree
+from lvtraj import config, report
+from lvtraj.problem import Mission
 
 
 def stack2(sol):
@@ -197,3 +202,49 @@ def test_payload_matches_baseline(sol):
     """An intended change needs a new baseline, which needs the owner's approval (docs/validation.md)."""
     baseline = json.loads((ROOT / "docs/baseline.json").read_text())["cases"]["example"]["modes"]
     assert sol.payload_kg == pytest.approx(baseline[sol.cfg.recovery.mode]["payload_kg"], abs=5)
+
+
+def similar_vehicle(k):
+    """Overrides that multiply every mass, thrust and area of the example by k. All accelerations stay the same."""
+    out = {}
+    for el in etree.parse(str(CASE)).getroot().iter():
+        if isinstance(el.tag, str) and re.search(r"(_kg|_N|_area_m2)$", el.tag):
+            out["/".join(x.tag for x in reversed([el, *el.iterancestors()][:-1]))] = float(el.text) * k
+    assert len(out) == 18                                # a new mass, thrust or area must be covered too
+    return out
+
+
+def scaled_problems(sol, cfg, k):
+    """All numbers of the ascent, return and joint NLP near the solution, with masses times k.
+
+    The point is moved away from the solution: there, equality constraints are zero whatever their scale is."""
+    guess = {n: dataclasses.replace(d, m=d.m * k) for n, d in sol.phases.items()}
+    ascent = [n for n in guess if n not in ref.RETURN]
+    back = [n for n in guess if n in ref.RETURN]
+    a = guess["ascent"]
+    builds = [(ascent, dict(fixed_meco=5e4 * k)), (list(guess), {})]
+    if back:
+        builds.append((back, dict(fixed_sep=(np.r_[a.r[:, -1], a.v[:, -1]], a.b[:, -1]))))
+    for names, kw in builds:
+        mission = Mission(cfg, log=lambda *a: None)
+        mission.mesh = {n: np.diff(d.s[::2]) for n, d in guess.items()}
+        nlp = mission.build(guess, names, sol.payload_kg * k, **kw)
+        x, x0 = ca.vertcat(*nlp.w), np.concatenate(nlp.w0)
+        x0 = x0 * (1 + 0.01 * np.sin(np.arange(len(x0))))
+        g, f = ca.Function("nlp", [x], [ca.vertcat(*nlp.g), nlp.obj])(x0)
+        yield from (x0, np.array(g).ravel(), *map(np.concatenate, (nlp.lbg, nlp.ubg, nlp.lbw, nlp.ubw)), float(f))
+
+
+def test_scaling_follows_the_vehicle(sol):
+    """The scaled problem of a similar vehicle must be numerically identical, so the solver behaves the same for any
+    vehicle size. A fixed scale anywhere breaks this."""
+    k = 0.01
+    small = config.load(CASE, similar_vehicle(k) | {"recovery/mode": sol.cfg.recovery.mode})
+    for a, b in zip(scaled_problems(sol, sol.cfg, 1), scaled_problems(sol, small, k), strict=True):
+        assert a == pytest.approx(b, rel=1e-9, abs=1e-9)
+
+
+def test_similar_small_vehicle_solves_to_the_same_payload(rtls):
+    """End to end, including the starting guess: payload is exactly proportional to vehicle size."""
+    k = 0.01
+    assert solve(similar_vehicle(k)).payload_kg == pytest.approx(k * rtls.payload_kg, rel=1e-5)

@@ -71,8 +71,8 @@ landing`. `downrange` drops `boostback`; `expendable` drops the return branch.
 Two conventions that cause most mistakes. Details are in [docs/formulation.md](docs/formulation.md).
 
 - `v` is Earth-relative in East-North-Up axes at the pad. Inertial velocity is `v + w x (r + R0)`.
-- NLP variables are scaled (`SCALE_R` 1e5 m, `SCALE_V` 1e3 m/s, `SCALE_T` 100 s, `Phase.mass_scale`). In
-  `Mission.build`, `at(...)` returns scaled values and `mass(...)` returns kg.
+- NLP variables are scaled (`SCALE_R` 1e5 m, `SCALE_V` 1e3 m/s, `SCALE_T` 100 s, masses by the vehicle's own
+  masses). `Mission.build` works in SI units (`pos`, `vel`, `mass`) and passes the scale to `NLP.con`.
 
 ## Documentation
 
