@@ -8,7 +8,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from . import models as M
 from . import verify
-from .problem import ASCENT
 
 BLUE, ORANGE, AQUA, INK, INK2, GRID = "#257de0", "#f47230", "#00b894", "#191919", "#666666", "#e6e6e6"
 plt.rcParams.update({"font.size": 9, "axes.edgecolor": GRID, "axes.labelcolor": INK2, "xtick.color": INK2,
@@ -92,7 +91,7 @@ def open_loop(res):
     meco = y
     stack2 = mis.s2_wet + res.payload_kg
     y = np.r_[meco[:6], stack2]
-    for n in ASCENT[2:]:
+    for n in mis.ascent[2:]:
         if n == "s2_burn2":
             y = y - np.r_[np.zeros(6), res.cfg.stage2.fairing_mass_kg]
         y = verify.propagate_phase(mis.np_rhs(n), ph[n], y)
@@ -149,24 +148,27 @@ def summary(res, H):
     return s
 
 
-def _groups(H):
-    g = [("Stage 1 ascent", BLUE, ["rise", "ascent"]), ("Stage 2", AQUA, ASCENT[2:]),
-         ("Stage 1 return", ORANGE, [n for n in H if n not in ASCENT])]
-    return [(l, c, [n for n in ns if n in H]) for l, c, ns in g if any(n in H for n in ns)]
+def _groups(flight):
+    """(label, colour, phase names) of the three curves in every plot, without those that are not flown."""
+    curves = (("Stage 1 ascent", BLUE, "stack"), ("Stage 2", AQUA, "stage2"), ("Stage 1 return", ORANGE, "stage1"))
+    groups = [(label, colour, [name for name, phase in flight.items() if phase.vehicle == vehicle])
+              for label, colour, vehicle in curves]
+    return [group for group in groups if group[2]]
 
 
 def plot(res, H, out):
+    flight = res.mission.flight
     cat = lambda ns, k: np.concatenate([H[n][k] for n in ns])
     title = f"{res.cfg.name}, {res.mission.mode}: payload {res.payload_kg / 1e3:.2f} t"
     # --- flight profile ---
     fig, ax = plt.subplots(figsize=(9, 5))
-    for lab, c, ns in _groups(H):
+    for lab, c, ns in _groups(flight):
         ax.plot(cat(ns, "downrange_m") / 1e3, cat(ns, "alt_m") / 1e3, color=c, label=lab)
-    burns = [n for n in ("boostback", "entry", "landing") if n in H]
+    burns = [name for name, phase in flight.items() if phase.is_return and phase.engines_running]
     for n in burns:
         ax.plot(H[n]["downrange_m"] / 1e3, H[n]["alt_m"] / 1e3, color=ORANGE, lw=5, solid_capstyle="butt",
                 label="Return burn" if n == burns[0] else None)
-    ref = [n for n in H if not n.startswith("s2")]
+    ref = [name for name, phase in flight.items() if phase.vehicle != "stage2"]
     x, y = cat(ref, "downrange_m") / 1e3, cat(ref, "alt_m") / 1e3
     pad = 0.12 * max(np.ptp(x), y.max())
     ax.set(xlim=(x.min() - pad, x.max() + 2.5 * pad), ylim=(0, y.max() * 1.15), xlabel="Downrange distance [km]",
@@ -181,7 +183,7 @@ def plot(res, H, out):
               ("axial_accel_g", 1, "Sensed axial acceleration [g]"), ("pitch_deg", 1, "Body-axis pitch [deg]")]
     fig, axs = plt.subplots(4, 2, figsize=(10, 11), sharex=True)
     for ax, (k, sc, lab) in zip(axs.flat, panels, strict=False):
-        for name, c, ns in _groups(H):
+        for name, c, ns in _groups(flight):
             ax.plot(cat(ns, "t_s"), cat(ns, k) / sc, color=c, label=name)
             for x in res.cfg.path_constraints.limits:
                 for n in set(x.phases) & set(ns) if QUANT[x.quantity] == k else ():

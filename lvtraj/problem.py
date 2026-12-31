@@ -2,28 +2,15 @@
 from dataclasses import dataclass
 from itertools import pairwise
 import time
-from typing import Any
 import numpy as np
 import casadi as ca
 from . import models as M
 from .ocp import NLP, SCALE_R, SCALE_V, Phase, SolveError
 from .guess import Guess
+from .phases import flown_phases
 from . import provenance, verify
 
-ASCENT = ["rise", "ascent", "s2_coast", "s2_burn1", "s2_burn2"]
-RETURN = ["flip", "boostback", "coast", "entry", "aero", "landing"]
-_K = dict(rise=3, ascent=36, s2_coast=3, s2_burn1=10, s2_burn2=22, flip=8, boostback=12, coast=24, entry=8,
-          aero=24, landing=14)
 LANDING_R, LANDING_V = 1e3, 1e2                  # m, m/s: touchdown needs tighter scaling than the flight
-
-
-def bounds_s(item):
-    """Shortest and longest duration of a phase or burn in the case file."""
-    return item.min_duration_s, item.max_duration_s
-
-
-def _burn_bounds(burn, throttle_min) -> dict[str, Any]:
-    return dict(throttle=(throttle_min, burn.throttle_max), T=bounds_s(burn))
 
 
 @dataclass
@@ -42,7 +29,9 @@ class Mission:
         self.c, self.log = cfg, log
         self.fr = M.Frame(cfg.launch_site)
         self.mode = cfg.recovery.mode
-        self.back = {"expendable": [], "downrange": [p for p in RETURN if p != "boostback"], "rtls": RETURN}[self.mode]
+        self.flight = flown_phases(cfg)
+        self.ascent = [name for name, phase in self.flight.items() if not phase.is_return]
+        self.back = [name for name, phase in self.flight.items() if phase.is_return]
         s1, s2, r = cfg.stage1, cfg.stage2, cfg.recovery
         rec = self.mode != "expendable"
         self.s1_dry = s1.dry_mass_kg + (r.recovery_hardware_kg if rec else 0)
@@ -56,62 +45,30 @@ class Mission:
         self.pad = (self.fr.to_enu(r.pad_latitude_deg, r.pad_longitude_deg, r.pad_altitude_m)
                     if self.mode == "rtls" else None)
         self._rhs = {}
-        self.phase_names = ASCENT + self.back
-        self.mesh = {n: np.full(k, 1 / k) for n in self.phase_names
-                     for k in [max(3, int(round(_K[n] * cfg.numerics.mesh_scale)))]}
+        self.phase_names = list(self.flight)
+        self.mesh = {name: np.full(count, 1 / count) for name, phase in self.flight.items()
+                     for count in [max(3, int(round(phase.intervals * cfg.numerics.mesh_scale)))]}
 
-    # ---- physics per phase ----
     def _model(self, name):
-        s1, s2, r = self.c.stage1, self.c.stage2, self.c.recovery
-        if name in ("rise", "ascent"):
-            return s1.engine, s1.engine_count, s1.aero_ascent, 1.0
-        if name.startswith("s2"):
-            return s2.engine, 0 if name == "s2_coast" else 1, s2.aero, 1.0
-        if name in ("flip", "coast", "aero"):
-            return s1.engine, 0, s1.aero_descent, 1.0
-        b = getattr(r, name)
-        return s1.engine, b.engines, s1.aero_descent, b.drag_factor
+        phase = self.flight[name]
+        return phase.engine, phase.engines_running, phase.aero, phase.drag_factor
 
     def np_rhs(self, name):
         return verify.make_rhs(self.fr, *self._model(name))
 
     def phase(self, name):
-        a, r, deg, pc = self.c.ascent, self.c.recovery, np.pi / 180, self.c.path_constraints
+        """The phase as the solver needs it."""
+        flight, limits = self.flight[name], self.c.path_constraints.limits
         if name not in self._rhs:
             self._rhs[name] = M.rhs(self.fr, *self._model(name))
-        rn = pc.return_nose_radius_m if name in RETURN else pc.ascent_nose_radius_m
-        k = dict(name=name, rhs=self._rhs[name], mesh=self.mesh[name], heat_k=M.SUTTON_GRAVES / np.sqrt(rn),
-                 limits=tuple((x.id, x.quantity, x.value) for x in pc.limits if name in x.phases))
-        th1, th2 = self.c.stage1.engine.throttle_min, self.c.stage2.engine.throttle_min
-        up = dict(rate_max=a.max_attitude_rate_deg_s * deg)
-        dn = dict(rate_max=r.max_attitude_rate_deg_s * deg,
-                  h_min=r.pad_altitude_m if self.mode == "rtls" else 0.0, branch="return", mass_scale=self.scale_s1)
-        durations = self.c.phase_durations
-        aft = dict(alpha_max_deg=r.max_alpha_deg, aft=True)
-
-        if name == "rise":
-            return Phase(**k, mass_scale=self.scale_stack, T=bounds_s(durations.rise), throttle=(1, 1),
-                         b_fixed=np.array([0, 0, 1.0]))
-        if name == "ascent":
-            return Phase(**k, mass_scale=self.scale_stack, T=bounds_s(durations.ascent), throttle=(th1, 1),
-                         alpha_max_deg=a.max_alpha_deg, **up)
-        if name == "s2_coast":
-            return Phase(**k, mass_scale=self.scale_s2, T=(a.separation_coast_s,) * 2, **up)
-        if name in ("s2_burn1", "s2_burn2"):
-            return Phase(**k, mass_scale=self.scale_s2, T=bounds_s(getattr(durations, name)), throttle=(th2, 1), **up)
-        if name == "flip":
-            return Phase(**k, T=bounds_s(durations.flip), **dn)
-        if name == "coast":
-            return Phase(**k, T=bounds_s(durations.coast), **dn)
-        if name == "aero":
-            return Phase(**k, T=bounds_s(durations.aero), **dn, **aft)
-        if name == "boostback":
-            return Phase(**k, **_burn_bounds(r.boostback, th1), **dn)
-        if name == "entry":
-            return Phase(**k, **_burn_bounds(r.entry, th1), **dn, **aft)
-        if name == "landing":
-            return Phase(**k, **_burn_bounds(r.landing, th1), **dn)
-        raise KeyError(name)
+        mass_scale = {"stack": self.scale_stack, "stage2": self.scale_s2, "stage1": self.scale_s1}[flight.vehicle]
+        rate_deg_s = flight.max_attitude_rate_deg_s
+        return Phase(name=name, rhs=self._rhs[name], mesh=self.mesh[name], mass_scale=mass_scale, T=flight.duration_s,
+                     throttle=flight.throttle, b_fixed=np.array([0, 0, 1.0]) if flight.vertical else None,
+                     alpha_max_deg=flight.max_alpha_deg, aft=flight.engines_first,
+                     limits=tuple((limit.id, limit.quantity, limit.value) for limit in limits if name in limit.phases),
+                     heat_k=M.SUTTON_GRAVES / np.sqrt(flight.nose_radius_m),
+                     rate_max=None if rate_deg_s is None else rate_deg_s * (np.pi / 180), h_min=flight.min_altitude_m)
 
     # ---- NLP assembly ----
     def build(self, guess, names, payload0, fixed_meco=None, fixed_sep=None):
@@ -262,7 +219,7 @@ class Mission:
             stack2 = self.s2_wet + pay
             sep = self.s1_end + (c.numerics.guess_return_propellant_kg if self.back else 0)
             guess, ymeco, b0 = G.ascent(self.s1_dry + c.stage1.propellant_kg + stack2, sep + stack2, stack2)
-            guess, pay, _ = self._run("ascent only", guess, ASCENT, pay, fixed_meco=sep)
+            guess, pay, _ = self._run("ascent only", guess, self.ascent, pay, fixed_meco=sep)
             if self.back:
                 a = guess["ascent"]
                 y, b = np.r_[a.r[:, -1], a.v[:, -1], sep], a.b[:, -1]
