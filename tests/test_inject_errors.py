@@ -21,6 +21,7 @@ def outputs(monkeypatch):
     ("", set()),
     ("FAILED tests/test_solution.py::test_payload_matches_baseline[rtls] - assert\n", {inject_errors.BASELINE_TEST}),
     (UNSOLVED, set()),
+    (UNSOLVED.replace("solve", "solve: [rtls] after 3 refinements: mesh error 0.1 m (allowed: 5 m)"), {inject_errors.OWN_CHECK}),
     (UNSOLVED + "FAILED tests/test_solution.py::test_touchdown - assert 5 < 1\n", {"test_touchdown"})])
 def test_failures_of_the_solution_tests(outputs, solution_tests, expected):
     outputs("", solution_tests)

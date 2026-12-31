@@ -169,8 +169,10 @@ def test_reported_loads(sol, quantity):
 
 def test_limit_exceeded_between_points_fails_without_refinement():
     """The mesh error is allowed to be large here, so only the path limits can stop the run."""
-    with pytest.raises(SolveError, match="path limits exceeded by up to 1"):
+    with pytest.raises(SolveError) as error:
         solve({"recovery/mode": "downrange", "numerics/max_refinements": 0, "numerics/mesh_tol_m": 1e9})
+    assert "IPOPT" not in str(error.value), "the case does not solve"
+    assert "path limits exceeded by up to 1" in str(error.value)
 
 
 def test_reported_landing_site(rtls):
