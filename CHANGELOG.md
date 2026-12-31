@@ -4,6 +4,8 @@ Format: one section per version, newest first. Payload changes to the baseline a
 
 ## Unreleased
 
+- Every result folder has a `solve.log`, also when the case does not solve. New options `--quiet` and `--verbose`. In
+  Python, messages go to the logger `lvtraj`; `Mission` no longer takes a `log` function (#15).
 - A loaded case is a frozen, typed object (`case.py`), checked by mypy (#15). `sweep` works for counts such as
   `stage1/engine_count`.
 - Flight phases are defined in one place, `phases.py` (#10). Links and boundary conditions, masses and path limits have

@@ -81,12 +81,14 @@ Phases: `rise ascent s2_coast s2_burn1 s2_burn2 flip boostback coast entry aero 
 | File | Contents |
 |---|---|
 | `summary.json` | payload, staging, phase budget, constraint peaks and payload value, checks, solver statistics and settings, version, commit and libraries |
+| `solve.log` | the messages of the run, also when it fails |
 | `case.xml`, `solution.npz` | the case as solved, with all `--set` values, and the full solution; format in `lvtraj/solution.py` |
 | `trajectory.csv` | state, controls, loads, heating and drag-free impact point at every mesh point |
 | `profile.png`, `histories.png` | altitude over downrange; time histories with limits |
 | `compare.png`, `sweep.csv`, `sweep.png` | written by `compare` and `sweep`; `sweep` also saves the solution of every value |
 
-`solve` and `sweep` accept `--warm FOLDER` to start from a saved solution.
+`solve` and `sweep` accept `--warm FOLDER` to start from a saved solution. `--quiet` prints only the result,
+`--verbose` also the iterations of IPOPT.
 
 ## Method
 

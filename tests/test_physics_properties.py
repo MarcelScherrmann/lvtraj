@@ -61,7 +61,7 @@ def test_free_motion_is_gravity_seen_from_a_rotating_frame(implementation):
     random = np.random.default_rng(2)
     for _ in range(SAMPLES):
         case = config.load(CASE, random_site(random))
-        state_rate = dynamics(Mission(case, log=lambda *_: None), "s2_coast")[implementation]
+        state_rate = dynamics(Mission(case), "s2_coast")[implementation]
         position = np.r_[random.uniform(-1e6, 1e6, 2), random.uniform(2e5, 6e5)]
         velocity = random.uniform(-8e3, 8e3, 3)
         rate = state_rate(position, velocity, WEIGHTLESS_MASS_KG, random_direction(random), 0.0)
@@ -83,7 +83,7 @@ def test_forces(phase, implementation):
     """Thrust acts along the body axis, air never speeds the vehicle up, and it pushes against the sideways motion."""
     random = np.random.default_rng(3)
     case = config.load(CASE)
-    state_rate = dynamics(Mission(case, log=lambda *_: None), phase)[implementation]
+    state_rate = dynamics(Mission(case), phase)[implementation]
     engines, installed, _ = ref.propulsion(case, phase)
     engine = installed or case.stage1.engine
     for _ in range(SAMPLES):

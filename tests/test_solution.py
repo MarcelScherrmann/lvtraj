@@ -279,7 +279,7 @@ def scaled_problems(sol, cfg, k):
     if back:
         builds.append((back, dict(fixed_sep=(np.r_[a.r[:, -1], a.v[:, -1]], a.b[:, -1]))))
     for names, kw in builds:
-        mission = Mission(cfg, log=lambda *a: None)
+        mission = Mission(cfg)
         mission.mesh = {n: np.diff(d.s[::2]) for n, d in guess.items()}
         nlp = mission.build(guess, names, sol.payload_kg * k, **kw)
         x, x0 = ca.vertcat(*nlp.w), np.concatenate(nlp.w0)

@@ -8,8 +8,6 @@ from lvtraj import config, models as M, report, verify
 from lvtraj.ocp import SolveError
 from lvtraj.problem import Mission
 
-quiet = lambda *a: None
-
 
 def test_atmosphere_reference_values():
     for h, rho, p in ((0, 1.225, 101325), (11019, 0.3639, 22632), (30000, 0.01841, 1197.0), (71802, 6.4211e-5, 3.9564)):
@@ -71,7 +69,7 @@ PHASES = ("ascent", "s2_burn2", "flip", "boostback", "entry", "aero", "landing")
 @pytest.mark.parametrize("name", PHASES)
 def test_two_physics_implementations_agree(name):
     """Compare the sensed acceleration, because gravity would hide errors in the forces."""
-    mis = Mission(config.load(CASE), log=quiet)
+    mis = Mission(config.load(CASE))
     f, g = mis.phase(name).rhs, mis.np_rhs(name)
     for r, v, b, th in random_states():
         (a1, a2), (g1, g2) = ((np.array(f(r, v, mass, b, th)[0]).ravel(), g(np.r_[r, v, mass], b, th))
@@ -85,7 +83,7 @@ def test_two_physics_implementations_agree(name):
 @pytest.mark.parametrize("name", ["rise", "ascent", "s2_burn1", "s2_burn2", "flip", "coast", "aero"])
 def test_duration_bounds_come_from_the_case_file(name):
     overrides = {f"phase_durations/{name}/min_duration_s": 31, f"phase_durations/{name}/max_duration_s": 37}
-    mission = Mission(config.load(CASE, overrides), log=quiet)
+    mission = Mission(config.load(CASE, overrides))
     assert mission.phase(name).T == (31, 37)
 
 

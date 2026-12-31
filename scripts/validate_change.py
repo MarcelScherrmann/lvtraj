@@ -37,7 +37,7 @@ def overrides_in_command(command):
 
 def solve_payload_kg(mode, overrides):
     case = config.load(EXAMPLE_CASE, overrides | {"recovery/mode": mode})
-    return Mission(case, log=lambda message: None).solve().payload_kg
+    return Mission(case).solve().payload_kg
 
 
 def recorded_payloads_kg(case):

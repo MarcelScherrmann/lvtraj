@@ -1,4 +1,5 @@
 """Shared solutions. Each recovery mode of the example case is solved once per test session."""
+import logging
 import sys
 from pathlib import Path
 import pytest
@@ -14,7 +15,7 @@ MODES = ("expendable", "downrange", "rtls")
 
 
 def quiet_mission(overrides=None):
-    return Mission(config.load(CASE, overrides or {}), log=lambda *_: None)
+    return Mission(config.load(CASE, overrides or {}))
 
 
 def solve(overrides=None, warm=None):
@@ -46,3 +47,12 @@ def sol(request, solutions):
 @pytest.fixture
 def rtls(solutions):
     return solutions("rtls")
+
+
+@pytest.fixture(autouse=True)
+def restore_logging():
+    """The command line attaches the console that pytest replaces for each test."""
+    yield
+    logging.getLogger("lvtraj").handlers.clear()
+    logging.getLogger("lvtraj.ipopt").setLevel(logging.NOTSET)
+    logging.getLogger("lvtraj").setLevel(logging.NOTSET)

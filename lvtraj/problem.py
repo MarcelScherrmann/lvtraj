@@ -1,5 +1,6 @@
 """Mission definition: phase table, branch links, objective, staged solution and mesh refinement."""
 from dataclasses import dataclass
+import logging
 import time
 import casadi as ca
 import numpy as np
@@ -14,6 +15,10 @@ from .phases import flown_phases
 from . import provenance, verify
 
 
+LOG = logging.getLogger(__name__)
+IPOPT_LOG = logging.getLogger("lvtraj.ipopt")
+
+
 @dataclass
 class Result:
     cfg: Case
@@ -26,8 +31,8 @@ class Result:
 
 
 class Mission:
-    def __init__(self, cfg: Case, log=print):
-        self.c, self.log = cfg, log
+    def __init__(self, cfg: Case):
+        self.c = cfg
         self.fr = M.Frame(cfg.launch_site)
         self.mode = cfg.recovery.mode
         self.flight = flown_phases(cfg)
@@ -92,7 +97,8 @@ class Mission:
         n, t = self.c.numerics, time.time()
         P = self.build(guess, names, payload0, **kw)
         try:
-            sol, st = P.solve(n.ipopt_tol, n.ipopt_max_iter, mu0=1e-4 if warm else 1e-1)
+            sol, st = P.solve(n.ipopt_tol, n.ipopt_max_iter, mu0=1e-4 if warm else 1e-1,
+                              verbose=IPOPT_LOG.isEnabledFor(logging.DEBUG))
         except SolveError as e:
             raise SolveError(f"[{self.mode}: {label}] {e}") from None
         pay = float(P.val(self._payload_kg).item()) if self._payload_kg is not None else None
@@ -100,7 +106,7 @@ class Mission:
             st["payload_per_percent_kg"] = {limit: value * self.masses.payload_scale_kg / 100
                                             for limit, value in P.price.items()}
         st["seconds"] = round(time.time() - t, 1)
-        self.log(f"  {label:<22} {st['iterations']:4d} iterations  {st['seconds']:6.1f} s"
+        LOG.info(f"  {label:<22} {st['iterations']:4d} iterations  {st['seconds']:6.1f} s"
                  + (f"  payload {pay:8.1f} kg" if pay is not None else ""))
         return sol, pay, st
 
@@ -148,7 +154,7 @@ class Mission:
     def solve(self, warm: Result | None = None) -> Result:
         """warm: Result of a neighbouring case with the same recovery mode."""
         c, names = self.c, self.phase_names
-        self.log(f"{c.name} [{self.mode}]")
+        LOG.info(f"{c.name} [{self.mode}]")
         if warm is not None:
             if warm.cfg.recovery.mode != self.mode:
                 raise ValueError("warm start needs the same recovery mode")
@@ -185,7 +191,7 @@ class Mission:
             sol, pay, st = self._run(f"refined mesh {i + 1}", sol, names, pay, warm=True)
         st["mesh_error_m"] = float(worst)
         st["limit_excess_percent"] = float(100 * worst_excess)
-        self.log(f"  mesh error {worst:.2f} m, path limits exceeded by up to {100 * worst_excess:.2f} %")
+        LOG.info(f"  mesh error {worst:.2f} m, path limits exceeded by up to {100 * worst_excess:.2f} %")
         phase_peaks = {n: {quantity: float(p.max()) for quantity, p in peaks[n].items()} for n in peaks}
         self._check_aero_tables(phase_peaks)
         return Result(c, sol, pay, st, self, phase_peaks, provenance.collect())
