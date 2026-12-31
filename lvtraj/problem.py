@@ -199,8 +199,12 @@ class Mission:
         return {n: verify.interval_peaks(self.fr, self.np_rhs(n), self.phase(n).heat_k, d) for n, d in sol.items()}
 
     def _limit_excess(self, peaks):
-        """Relative excess over the path limits in every interval: {phase: array}, 0 where all limits hold."""
+        """Relative excess over the path and angle of attack limits in every interval: {phase: array}, 0 where all hold."""
         excess = {n: np.zeros(len(mesh)) for n, mesh in self.mesh.items()}
+        for n, peak in peaks.items():
+            alpha_max_deg = self.phase(n).alpha_max_deg
+            if alpha_max_deg is not None:
+                excess[n] = np.maximum(excess[n], peak["alpha_deg"] / alpha_max_deg - 1)
         for x in self.c.path_constraints.limits:
             for n in set(x.phases) & set(peaks):
                 excess[n] = np.maximum(excess[n], peaks[n][x.quantity] / x.value - 1)

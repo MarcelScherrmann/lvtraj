@@ -119,6 +119,8 @@ def test_angle_of_attack(sol):
             d = sol.phases[name]
             cos = sign * (d.v * d.b).sum(axis=0) / np.linalg.norm(d.v, axis=0)
             assert np.degrees(np.arccos(np.clip(cos, -1, 1))).max() <= limit + 0.05, name
+            flown = ref.fly_intervals(sol.mission.np_rhs(name), d)
+            assert max(ref.angle_of_attack_deg(x).max() for x in flown) <= 1.0051 * limit, (name, "between mesh points")
 
 
 def flown_peak(sol, name, quantity):
