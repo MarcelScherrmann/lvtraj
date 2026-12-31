@@ -27,7 +27,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_TEST = "test_payload_matches_baseline"
 UNSOLVED = "case does not solve|SolveError|GuessError"
-FAST_TESTS = (("tests/test_ocp.py", "tests/test_lvtraj.py"), ("-k", "not price and not infeasible and not injected"))
+FAST_TESTS = (("tests/test_ocp.py", "tests/test_physics_properties.py", "tests/test_lvtraj.py"),
+              ("-k", "not price and not infeasible and not injected"))
 SOLUTION_TESTS = (("tests/test_solution.py",), ())
 TIME_LIMIT_S = 25 * 60
 
