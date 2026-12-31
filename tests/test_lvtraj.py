@@ -8,8 +8,6 @@ from lvtraj import config, models as M, report, verify
 from lvtraj.ocp import SolveError
 from lvtraj.problem import Mission
 
-quiet = lambda *a: None
-
 
 def test_atmosphere_reference_values():
     for h, rho, p in ((0, 1.225, 101325), (11019, 0.3639, 22632), (30000, 0.01841, 1197.0), (71802, 6.4211e-5, 3.9564)):
@@ -71,7 +69,7 @@ PHASES = ("ascent", "s2_burn2", "flip", "boostback", "entry", "aero", "landing")
 @pytest.mark.parametrize("name", PHASES)
 def test_two_physics_implementations_agree(name):
     """Compare the sensed acceleration, because gravity would hide errors in the forces."""
-    mis = Mission(config.load(CASE), log=quiet)
+    mis = Mission(config.load(CASE))
     f, g = mis.phase(name).rhs, mis.np_rhs(name)
     for r, v, b, th in random_states():
         (a1, a2), (g1, g2) = ((np.array(f(r, v, mass, b, th)[0]).ravel(), g(np.r_[r, v, mass], b, th))
@@ -85,30 +83,38 @@ def test_two_physics_implementations_agree(name):
 @pytest.mark.parametrize("name", ["rise", "ascent", "s2_burn1", "s2_burn2", "flip", "coast", "aero"])
 def test_duration_bounds_come_from_the_case_file(name):
     overrides = {f"phase_durations/{name}/min_duration_s": 31, f"phase_durations/{name}/max_duration_s": 37}
-    mission = Mission(config.load(CASE, overrides), log=quiet)
+    mission = Mission(config.load(CASE, overrides))
     assert mission.phase(name).T == (31, 37)
 
 
+FIXED_FLIP = {"recovery/mode": "downrange", "phase_durations/flip/min_duration_s": 12,
+              "phase_durations/flip/max_duration_s": 12.001}
+
+
+@pytest.fixture(scope="module")
+def downrange_with_fixed_flip():
+    return solve(FIXED_FLIP)
+
+
 @pytest.mark.parametrize("limit, value", [("return_q", 70000), ("return_q_alpha", 300000)])
-def test_constraint_price_matches_finite_difference(solutions, limit, value):
+def test_constraint_price_matches_finite_difference(downrange_with_fixed_flip, limit, value):
     """The reported payload value of a limit must equal the change found by re-solving. q-alpha is constrained squared.
 
-    The large limit tolerance keeps the mesh of the base solution. A different mesh would move the payload by some 0.1 kg,
-    which is not negligible next to the change that is measured here."""
-    base, key = solutions("downrange"), f"path_constraints/limit[@id='{limit}']"
-    same_mesh = {"recovery/mode": "downrange", "numerics/limit_tol_percent": 100}
-    up, dn = (solve(same_mesh | {key: k * value}, warm=base) for k in (1.01, 0.99))
-    assert all(len(x.phases[n].s) == len(d.s) for x in (up, dn) for n, d in base.phases.items())
-    fd = (up.payload_kg - dn.payload_kg) / 2
-    assert base.stats["payload_per_percent_kg"][limit] == pytest.approx(fd, rel=0.04)
+    Flip and coast are both unpowered, so in downrange the split between them is arbitrary. Along that direction the solver
+    can stop 1 to 2 kg early, depending on rounding, which is too much here. The large limit tolerance keeps the mesh."""
+    base, key = downrange_with_fixed_flip, f"path_constraints/limit[@id='{limit}']"
+    same_mesh = FIXED_FLIP | {"numerics/limit_tol_percent": 100}
+    higher, lower = (solve(same_mesh | {key: factor * value}, warm=base) for factor in (1.01, 0.99))
+    assert all(len(result.phases[name].s) == len(phase.s) for result in (higher, lower)
+               for name, phase in base.phases.items())
+    difference_kg = (higher.payload_kg - lower.payload_kg) / 2
+    assert base.stats["payload_per_percent_kg"][limit] == pytest.approx(difference_kg, rel=0.04)
 
 
 def test_iip_matches_integration():
     fr = M.Frame(config.load(CASE).launch_site)
     r, v = np.array([5e4, 2e4, 7e4]), np.array([900.0, 500.0, 400.0])
-    aero = config.load(CASE).stage1.aero_ascent
-    f = verify.make_rhs(fr, None, 0, aero, 0.0)
-    aero.cn_alpha_per_rad = 0.0
+    aero = config.load(CASE, {"stage1/aero_ascent/cn_alpha_per_rad": 0}).stage1.aero_ascent
     f = verify.make_rhs(fr, None, 0, aero, 0.0)
     from scipy.integrate import solve_ivp
     ev = lambda t, y: fr.to_geodetic(y[:3])[2]

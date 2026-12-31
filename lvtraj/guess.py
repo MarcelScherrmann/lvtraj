@@ -3,6 +3,7 @@ import numpy as np
 from scipy.integrate import solve_ivp
 from scipy.optimize import brentq, least_squares
 from . import models as M
+from .case import Case
 from .ocp import PhaseData
 
 
@@ -40,7 +41,7 @@ def fly(f, y0, T, policy, event=None, n=161):
 
 
 class Guess:
-    def __init__(self, cfg, frame, rhs_for):
+    def __init__(self, cfg: Case, frame, rhs_for):
         self.c, self.fr, self.rhs_for = cfg, frame, rhs_for
 
     def up(self, r):
