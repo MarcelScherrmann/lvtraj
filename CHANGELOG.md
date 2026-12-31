@@ -9,15 +9,15 @@ Format: one section per version, newest first. Payload changes to the baseline a
   required input `numerics/limit_tol_percent`, and the run fails if that does not help. Reported peaks are now taken
   along the trajectory. Example payloads change by at most 0.3 kg; q-alpha exceeded its limit by up to 11.6 % before.
 - `scripts/check.py` runs everything CI checks; CI calls the same script (#28).
+- Fails instead of continuing silently (#28): a solution beyond the end of an aerodynamic table, a table that does not start
+  at Mach 0, a perigee above the atmosphere table, a heat flux limit without its factor. Limits on phases that are not
+  flown are listed in `summary.json` (`limits_not_applied`) and in the printed summary.
 - Agent documentation: `AGENTS.md` rewritten; `docs/` (architecture, formulation, validation, decisions, backlog);
   `.claude/` rules, skills, physics-reviewer agent, settings and edit hook.
 - `scripts/diff_results.py` and `docs/baseline.json` (example and second-site baselines, recorded 2026-12-28).
 - ruff added as a dev dependency (error rules only, no formatter).
 - Fixed the five ruff findings present at 0.1.0 and removed their filter from the edit hook (#4). Separation time in
   `report.histories` is now computed from the phase durations before the loop.
-- Fails instead of continuing silently (#28): a solution beyond the end of an aerodynamic table, a table that does not start
-  at Mach 0, a perigee above the atmosphere table, a heat flux limit without its factor. Limits on phases that are not
-  flown are listed in `summary.json` (`limits_not_applied`) and in the printed summary.
 - More ruff rules, mypy, and a test for the imports between modules (#28). Results are unchanged.
 - `scripts/code_rules.py` checks names, comments and Markdown in CI and after every edit (#28).
 - CI on GitHub Actions: ruff, the full test suite, and the example case compared with `docs/baseline.json` (#6).
