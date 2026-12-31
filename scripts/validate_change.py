@@ -63,7 +63,8 @@ def agrees(check, solved_kg, reference_kg, tolerance_kg):
         else:
             difference_kg = payload - reference_kg[mode]
             within_tolerance = abs(difference_kg) <= tolerance_kg
-            line = f"{payload:10.1f} kg {difference_kg:+7.1f} kg  {'ok' if within_tolerance else f'ABOVE {tolerance_kg:g} kg'}"
+            verdict = "ok" if within_tolerance else f"ABOVE {tolerance_kg:g} kg"
+            line = f"{payload:10.1f} kg {difference_kg:+7.1f} kg  {verdict}"
         print(f"{check:<22}{mode:<12}{line}", flush=True)
         all_agree &= within_tolerance
     return all_agree
