@@ -24,11 +24,11 @@ MARKDOWN_THAT_STAYS = ("README.md", "AGENTS.md", "CLAUDE.md", ".claude/agents/")
 SHORT_NAMES_KNOWN_EVERYWHERE = {"np", "ca", "plt", "_"}
 COMMENT_IS_ALLOWED = re.compile(r"(Source|Equation): \S")
 SUPPRESSION = re.compile(r"(noqa|type: ignore|pragma)\b")
-SUPPRESSION_WITH_REASON = re.compile(r"(noqa: [A-Z]+\d+(, ?[A-Z]+\d+)*|type: ignore\[[\w, -]+\]) +\(.{10,}\)")
+SUPPRESSION_WITH_REASON = re.compile(r"(noqa: [A-Z]+\d+(, ?[A-Z]+\d+)*|type: ignore\[[\w, -]+\]  #) \(.{10,}\)")
 PINNED_ACTION = re.compile(r"uses: \S+@[0-9a-f]{40}\s+# v[\d.]+$")
 ADVICE = {
     "comment": "use a clearer name, a test or the docstring; only '# Source: ...' and '# Equation: ...' are allowed",
-    "suppression": "name the rule and the reason: '# noqa: E402 (reason)' or '# type: ignore[code] (reason)'",
+    "suppression": "name the rule and the reason: '# noqa: E402 (reason)' or '# type: ignore[code]  # (reason)'",
     "name": "use a word with its unit or frame, or define the symbol in the docstring as `x`",
     "markdown": "put the fact into code, a docstring or a check; judgment calls go into AGENTS.md",
 }

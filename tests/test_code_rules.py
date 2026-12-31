@@ -33,6 +33,7 @@ def test_forbidden(name, source, rule, what):
     ("a.py", "# Source: NASA TM-X-74335, Table I\n"),
     ("a.py", "# Equation: q = rho V^2 / 2\n"),
     ("a.py", "import os  # noqa: F401 (imported for its side effects)\n"),
+    ("a.py", "speed = f()  # type: ignore[no-any-return]  # (f comes without types)\n"),
     ("a.py", "text = '# not a comment'\n"),
     ("a.py", "def pressure(rho, speed_m_s):\n    \"\"\"Dynamic pressure `q` in Pa.\"\"\"\n    q = 1\n"),
     ("a.py", "import numpy as np\nfor _ in range(3):\n    pass\n"),
