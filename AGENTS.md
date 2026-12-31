@@ -103,4 +103,4 @@ A change is done when all of these hold:
 3. For solver or physics changes: `uv run --locked python scripts/validate_change.py` passes.
 4. `histories.png` has been looked at, and phase durations have been checked against their bounds.
 5. `git diff` shows no unrelated change. The docs, the backlog and `CHANGELOG.md` are updated in the same commit.
-6. The before and after report (rule 8) is given to the owner.
+6. The pull request follows `.github/pull_request_template.md`, including the review and what was not checked.

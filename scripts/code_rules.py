@@ -21,7 +21,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 EXCEPTIONS = "scripts/code_rules_exceptions.json"
 AGENTS_MAX_LINES = 110
-MARKDOWN_THAT_STAYS = ("README.md", "AGENTS.md", "CLAUDE.md", ".claude/agents/")
+MARKDOWN_THAT_STAYS = ("README.md", "AGENTS.md", "CLAUDE.md", ".claude/agents/", ".github/")
 SHORT_NAMES_KNOWN_EVERYWHERE = {"np", "ca", "plt", "_"}
 COMMENT_IS_ALLOWED = re.compile(r"(Source|Equation): \S")
 SUPPRESSION = re.compile(r"(noqa|type: ignore|pragma)\b")
