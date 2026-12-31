@@ -5,15 +5,10 @@
 Confirmed against the code at 0.1.0 unless marked otherwise. Items with a GitHub issue number (`#n`) are agreed
 with the owner and to be worked on; the issue holds the plan.
 
-- [ ] **`sweep` passes values as floats**, so integer inputs such as `stage1/engine_count` fail XSD validation
-      (confirmed: `'9.0' is not a valid value`).
 - [ ] **Shared code between `models` and `verify`** (constants, `Frame`, `us76`, altitude formula, aero tables) is
       not cross-checked.
-- [ ] **`axial_accel_g` limit is two-sided** (#3) in `NLP.add` (-L <= a <= L), but the comments in `vehicle.xsd` and the
+- [ ] **`axial_accel_g` limit is two-sided** (#3) in `limits.py` (-L <= a <= L), but the comments in `vehicle.xsd` and the
       example XML call every limit an upper bound. Intent unverified; document or change with the owner.
-- [ ] **Sutton-Graves heat flux is assembled in `ocp.NLP.add`** (via `Phase.heat_k`), mission physics in the
-      generic module (rule 5). `verify.path_quantities` is the separate version for refinement and report;
-      `tests/reference.py` checks both.
 - [ ] **Altitude and attitude rate limits apply at nodes and midpoints only.** The others are also checked in between.
       Attitude rate: #14.
 - [ ] **`Guess.ascent` always launches northbound.**
@@ -24,7 +19,7 @@ with the owner and to be worked on; the issue holds the plan.
 ## Agreed features
 
 - [ ] **Heat-load limit** (#2). First decide between Simpson quadrature of the flux over the columns in
-      `Mission.build` and an extra integrated state (see the `add-path-constraint` skill); record it in
+      `conditions.py` and an extra integrated state (see the `add-path-constraint` skill); record it in
       `docs/decisions/`.
 
 ## Ideas, not agreed with the owner

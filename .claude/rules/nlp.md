@@ -11,7 +11,7 @@ paths:
 - `ocp.py` knows no phase or mission names. Mission logic goes in `problem.py`.
 - Smooth only: no `abs`, `if`, `max`/`fmax` or unguarded `sqrt` on decision variables. Square a constraint instead of
   taking a norm, then correct its payload value in `Mission._run` (`docs/decisions/0004-q-alpha-squared.md`).
-- Scaling: write constraints in `Mission.build` in SI units (`pos`, `vel`, `mass`) and pass `scale=` to `NLP.con` so that
+- Scaling: write constraints in `conditions.py` in SI units and pass `scale=` to `NLP.con` so that
   the result is of order 1. Mass scales come from the vehicle, never from a literal; `test_scaling_follows_the_vehicle`
   checks this.
 - Path limits are named `phase:limit:id`; `NLP.solve` groups multipliers by the id after the last colon.

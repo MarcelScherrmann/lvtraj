@@ -142,8 +142,11 @@ def up(frame, r):
     return n / ca.sqrt(ca.dot(n, n))
 
 
-def rhs(frame, engine, n_eng, aero, drag_factor):
-    """CasADi Function (r,v,m,b,throttle) -> derivatives and path quantities, all SI."""
+def rhs(frame, engine, n_eng, aero, drag_factor, heat_factor):
+    """CasADi Function (r,v,m,b,throttle) -> derivatives and path quantities, all SI.
+
+    `heat_factor` is SUTTON_GRAVES over the square root of the nose radius.
+    """
     r, v, m, b, th = ca.SX.sym("r", 3), ca.SX.sym("v", 3), ca.SX.sym("m"), ca.SX.sym("b", 3), ca.SX.sym("th")
     R = r + frame.R0
     rn2 = ca.dot(R, R)
@@ -168,6 +171,7 @@ def rhs(frame, engine, n_eng, aero, drag_factor):
     acc = grav + fict + (Fa + thrust * b) / m
     q = 0.5 * rho * V ** 2
     qa2 = (0.5 * rho) ** 2 * V ** 2 * (ca.dot(vperp, vperp))    # (q sin alpha)^2
+    heat_flux = heat_factor * ca.sqrt(rho) * V ** 3
     return ca.Function("rhs", [r, v, m, b, th],
-                       [ca.vertcat(v, acc, -mdot), q, qa2, vb / V, rho, V, thrust / m + ca.dot(Fa, b) / m, h],
-                       ["r", "v", "m", "b", "th"], ["dx", "q", "qa2", "cosa", "rho", "V", "ax", "h"])
+                       [ca.vertcat(v, acc, -mdot), q, qa2, vb / V, rho, V, thrust / m + ca.dot(Fa, b) / m, h, heat_flux],
+                       ["r", "v", "m", "b", "th"], ["dx", "q", "qa2", "cosa", "rho", "V", "ax", "h", "heat_flux"])

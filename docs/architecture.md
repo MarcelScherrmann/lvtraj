@@ -9,7 +9,7 @@ case.xml -> config.load -> Mission(cfg) -> Guess -> NLP: ascent only -> NLP: ret
          -> verify.interval_errors, interval_peaks <-> mesh refinement -> Result -> report.write
 ```
 
-Phases, in link order (`problem.ASCENT`, `problem.RETURN`):
+Phases, in link order (`phases.all_phases`):
 
 ```
 rise -> ascent -+-> s2_coast -> s2_burn1 -> s2_burn2 -> (insertion)
@@ -28,7 +28,11 @@ jettison is between the two S2 burns.
 | `models.py` | constants, US76, splines, frame, CasADi dynamics | `rhs`, `Frame`, `us76` | import from `verify` |
 | `ocp.py` | generic multi-phase transcription, path limits, IPOPT | `NLP.add`, `NLP.solve` | know mission names |
 | `guess.py` | simulated starting guess (numpy physics via `Mission.np_rhs`) | `Guess.ascent`, `Guess.back` | influence the optimum other than by choosing a local one |
-| `problem.py` | phase table, links, objective, solve order, refinement | `Mission.phase`, `Mission.build`, `Mission.solve` | |
+| `case.py` | the typed case, one field per XML element | `Case` | |
+| `phases.py` | how the vehicle flies in each phase: engines, tables, bounds, limits, mesh | `all_phases` | |
+| `masses.py`, `limits.py` | staging masses and solver scales; path limits as constraints | `MassBudget`, `path_limits` | |
+| `conditions.py` | links, boundary conditions, objective | `MissionConditions` | |
+| `problem.py` | solve order, refinement | `Mission.build`, `Mission.solve` | |
 | `verify.py` | numpy dynamics, interval errors, propagation | `make_rhs`, `interval_errors` | import `models.rhs` or CasADi |
 | `report.py` | histories, open-loop flight, `summary.json`, CSV, plots | `histories`, `summary`, `open_loop` | |
 
@@ -61,19 +65,19 @@ mass estimate, kick grid) are **hard-coded** in `guess.py`. They only select the
 1. Element in `vehicle.xsd`, unit in the name, mandatory (no default).
 2. Add it to `configs/generic_rtls.xml` with an invented value.
 3. Cross-checks in `config._check` if it depends on other inputs.
-4. Integer: add the **tag name** to `config._INT` (keyed by tag, not path: a tag listed there is integer everywhere).
+4. A field of the same name in `case.py`; its type decides the conversion. `test_config.py` fails when one is missing.
 5. Document it in the README input table if user-facing.
 
 **New path-constraint quantity**: use the `add-path-constraint` skill (`.claude/skills/add-path-constraint/SKILL.md`).
 
 **New phase**
-1. Name in the XSD `phase` enumeration, in `ASCENT` or `RETURN`, and in `_K`.
-2. Mode lists in `Mission.__init__` (`self.back`).
-3. Physics in `Mission._model`, bounds in `Mission.phase`; duration bounds should come from XML.
-4. Links in `Mission.build` (return phases link in list order automatically).
-5. A guess in `Guess.ascent` or `Guess.back`.
-6. `report.open_loop` (ascent loop, fairing step), time reset at `flip` in `report.histories`, `report._groups`.
+1. An entry in `phases.all_phases`, in the order of flight.
+2. Its name in the XSD `phase` enumeration, and its duration bounds in the XSD and the case file. `test_phases.py` fails
+   when these do not match.
+3. Links in `conditions.py` (return phases link in list order automatically).
+4. A guess in `Guess.ascent` or `Guess.back`.
+5. For an ascent phase: `report.open_loop` (mass at staging and fairing jettison).
 
 **New physics**: change `models.rhs` and `verify.make_rhs` separately, see `.claude/rules/physics.md`.
 
-**New mission logic** goes in `problem.py`; `ocp.py` stays generic.
+**New mission logic** goes in `conditions.py` or `limits.py`; `ocp.py` stays generic.

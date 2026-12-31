@@ -24,13 +24,13 @@ m' = -n th T_vac / (Isp_vac G0)
 
 - **Gravity**, J2: `g = -MU/|R|^3 [ R (1 + j (1 - 5 z^2/|R|^2)) + 2 j z k ]`, `j = 1.5 J2 RE^2/|R|^2`, `z = R.k`.
   `verify.make_rhs` writes the same in ECEF component form.
-- **Thrust**: `T = n (th T_vac - p A_exit)` along `+b`, `n` engines of the phase (`Mission._model`). Throttle scales
+- **Thrust**: `T = n (th T_vac - p A_exit)` along `+b`, `n` engines of the phase (`phases.py`). Throttle scales
   vacuum thrust; the back-pressure loss is not throttled.
 - **Aerodynamics**, body-axis model, symmetric in `+-b`, so it serves nose-first and engines-first flight:
   `F_aero = -0.5 rho V S [ CA (v.b) b + CN_alpha v_perp ]`, `v_perp = v - (v.b) b`.
   Axial force is `q S CA cos(alpha)`; normal force is `q S CN_alpha sin(alpha)` (linear in `sin(alpha)`, not `alpha`).
   `CA = drag_factor * PCHIP(Mach)` from the XML table; `drag_factor` is 1 for unpowered and ascent phases and the
-  burn's `drag_factor` for return burns (`Mission._model`). The NLP clamps Mach to the table range, and a solution
+  burn's `drag_factor` for return burns (`phases.py`). The NLP clamps Mach to the table range, and a solution
   beyond its end below 86 km raises `SolveError`; `verify` clamps
   only the upper end (same result while the table starts at Mach 0).
 - **Regularised speed** in the NLP: `V = sqrt(v.v + 1e-4)` (**hard-coded**), keeps derivatives finite at rest.
@@ -49,28 +49,26 @@ m' = -n th T_vac / (Isp_vac G0)
   has four rows only and the difference reaches 14 %; density is below 1e-12 kg/m3 there.
 - Against table rows that are not knots: NLP within 0.3 %, `us76` within 0.5 % (`test_atmosphere_between_knots`).
 
-## Path quantities (built in `ocp.NLP.add` from `models.rhs` outputs)
+## Path quantities (`limits.py`, from `models.rhs` outputs)
 
-| Quantity | Expression | Constraint in `NLP.add` |
+| Quantity | Expression | Constraint |
 |---|---|---|
 | `dynamic_pressure_Pa` | `q = 0.5 rho V^2` | `q / L <= 1` |
-| `heat_flux_W_m2` | `heat_k sqrt(rho) V^3`, `heat_k = SUTTON_GRAVES / sqrt(r_n)` | `<= 1` after `/ L` |
+| `heat_flux_W_m2` | `heat_factor sqrt(rho) V^3`, `heat_factor = SUTTON_GRAVES / sqrt(r_n)` | `<= 1` after `/ L` |
 | `axial_accel_g` | `ax = T/m + F_aero.b/m`, sensed along `b` | `-1 <= ax/(L G0) <= 1`: **two-sided** |
 | `q_alpha_Pa_deg` | `qa2 = (0.5 rho)^2 V^2 abs(v_perp)^2 = (q sin(alpha))^2` | `qa2 / radians(L)^2 <= 1` (squared) |
 
-`r_n` is `path_constraints/return_nose_radius_m` for phases in `RETURN`, otherwise `ascent_nose_radius_m`
-(`Mission.phase`). Heat flux is assembled in `NLP.add` from `rho`, `V` and `Phase.heat_k`, so Sutton-Graves sits in
-`ocp.py` (backlog). Limits apply at every column (nodes and midpoints); mesh refinement checks
+`r_n` is `path_constraints/return_nose_radius_m` for the return phases, otherwise `ascent_nose_radius_m`
+(`phases.py`). Limits apply at every column (nodes and midpoints); mesh refinement checks
 them in between.
 
-`Mission.phase` passes each phase every limit whose `phases` list names it; `NLP.add` raises `ValueError` for a
-quantity it has no branch for. A limit naming a phase absent in the current mode (e.g. `boostback` in downrange)
+`limits.path_limits` gives each phase every limit whose `phases` list names it. A limit naming a phase absent in the current mode (e.g. `boostback` in downrange)
 is not applied; the summary says so (`limits_not_applied`). All limits are pointwise; there is no integrated quantity yet.
 
 ## Transcription (`ocp.NLP.add`)
 
 - Hermite-Simpson, separated form. `K` intervals per phase, columns `2K+1` (even = nodes, odd = midpoints), uniform
-  initial mesh `_K[phase] * mesh_scale` intervals, at least 3 (`Mission.__init__`). `ocp.points` gives normalised
+  initial mesh `FlightPhase.intervals * mesh_scale` intervals, at least 3 (`Mission.__init__`). `ocp.points` gives normalised
   times.
 - Free variables per column: `r, v, m, b, th`; one duration `T` per phase. The body axis at midpoints is independent, throttle is the mean of its neighbours (`:linear throttle`).
 - Defects, scaled state `x`, scaled derivative `f = dx * SCALE_T / scale`, `h = T * mesh`:
@@ -80,12 +78,12 @@ is not applied; the summary says so (`limits_not_applied`). All limits are point
 
   | Scale | Value | Used for |
   |---|---|---|
-  | `scale_stack` | S1 dry + hardware + S1 propellant + S2 wet | `rise`, `ascent`, lift-off mass |
-  | `scale_s2` | S2 dry + propellant + fairing | S2 phases, S2 mass constraints |
-  | `scale_s1` | S1 mass required at the end | return phases, S1 mass constraints |
+  | `"stack"` | S1 dry + hardware + S1 propellant + S2 wet | `rise`, `ascent`, lift-off mass |
+  | `"stage2"` | S2 dry + propellant + fairing | S2 phases, S2 mass constraints |
+  | `"stage1"` | S1 mass required at the end | return phases, S1 mass constraints |
   | `scale_payload` | 0.1 x S2 wet | payload variable and objective |
 
-  `Mission.build` writes constraints in SI units and passes the scale to `NLP.con`. Touchdown uses tighter scales
+  `conditions.py` writes constraints in SI units and passes the scale to `NLP.con`. Touchdown uses tighter scales
   (`LANDING_R` 1 km, `LANDING_V` 100 m/s).
 - Variable bounds: `b` components in [-1.1, 1.1]; scaled mass >= 1e-3; throttle per `Phase.throttle`; `T` per
   `Phase.T`.
@@ -102,9 +100,9 @@ is not applied; the summary says so (`limits_not_applied`). All limits are point
 
 No alpha limit in `rise` (axis fixed vertical), S2 phases, `flip`, `boostback`, `coast`, `landing`.
 
-### Phase table (`Mission.phase`)
+### Phase table (`phases.all_phases`)
 
-| Phase | Engines (`Mission._model`) | Throttle | Duration bounds s | Other |
+| Phase | Engines (`phases.py`) | Throttle | Duration bounds s | Other |
 |---|---|---|---|---|
 | `rise` | S1 all, `b` fixed up | 1 | XML min/max | ends at `vertical_rise_m` |
 | `ascent` | S1 all | `throttle_min`..1 | XML min/max | alpha, ascent rate limit |
@@ -117,7 +115,7 @@ No alpha limit in `rise` (axis fixed vertical), S2 phases, `flip`, `boostback`, 
 | `aero` | none | 0 | XML min/max | engines-first alpha |
 | `landing` | `landing/engines` | as boostback | XML min/max | |
 
-## Links, boundary conditions, objective (`Mission.build`)
+## Links, boundary conditions, objective (`conditions.py`)
 
 - **Masses** (`Mission.__init__`): `s1_dry = dry + recovery_hardware` (recovery modes); `s1_end = s1_dry + residual +
   landing_reserve` (recovery modes; `dry + residual` expendable); `s2_wet = dry + propellant + fairing`;
