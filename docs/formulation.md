@@ -9,7 +9,8 @@ not XML inputs, are marked **hard-coded**. Reasons behind choices are in [decisi
   `C` maps ENU to ECEF, `R0` is the site position from Earth's centre in ENU axes, `k` is the spin axis in ENU,
   `w = OMEGA k`. Position from Earth's centre is `R = r + R0`.
 - **State** per column: `r` (3, m), `v` (3, m/s, Earth-relative = airspeed, no wind), `m` (kg).
-- **Controls** per column: body axis `b` (unit vector; thrust along `+b`) and throttle `th` per engine.
+- **Controls** per column: body axis `b` (unit vector; thrust along `+b`) and throttle `th` per engine. Throttle is linear
+  within an interval: `th_mid = (th_start + th_end) / 2`, so its bounds hold between the columns too.
 - **Inertial velocity** (insertion only): `v + w x R`.
 - **Constants** (`models`): WGS84 `RE`, `F`; `MU`; `J2`; `OMEGA`; `G0`; `SUTTON_GRAVES` 1.7415e-4; air `R_AIR`, `GAMMA`.
 
