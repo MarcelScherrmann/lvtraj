@@ -29,7 +29,7 @@ def solutions():
             except Exception as e:  # noqa: BLE001 (kept, and raised again for every test)
                 cache[mode] = e
         if isinstance(cache[mode], Exception):
-            raise RuntimeError(f"the {mode} example case does not solve") from cache[mode]
+            raise RuntimeError(f"the {mode} example case does not solve: {cache[mode]}") from cache[mode]
         return cache[mode]
     return get
 

@@ -768,8 +768,6 @@
  },
  "scripts/inject_errors.py": {
   "comment": [
-   "2 and above: the tests did not run",
-   "in a failure message: the test could not check anything",
    "name: (file in lvtraj/, original text, replacement). The original text must occur exactly once."
   ],
   "name": [
@@ -777,10 +775,7 @@
    "main.ap",
    "main.n",
    "main.ok",
-   "main.t",
-   "run.d",
-   "run.p",
-   "run.t"
+   "main.t"
   ]
  },
  "tests/conftest.py": {
