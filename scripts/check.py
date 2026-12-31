@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = "results/check"
 CHECKS = {
-    "lint": [["-m", "ruff", "check", "."]],
+    "lint": [["-m", "ruff", "check", "."], ["scripts/code_rules.py"], ["-m", "mypy"]],
     "test": [["-m", "pytest", "--durations=5"]],
     "baseline": [["-m", "lvtraj", "compare", "configs/generic_rtls.xml", "--out", RESULTS],
                  ["scripts/diff_results.py", RESULTS]],

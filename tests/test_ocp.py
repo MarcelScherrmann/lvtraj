@@ -193,3 +193,9 @@ def test_attitude_rate_with_very_large_steps():
     """When one step allows more than half a turn, the limit cannot bind, and the problem must still solve."""
     x = turn(120, 50, 1, t_min=30)                       # 750 deg allowed per step
     assert x.T == pytest.approx(30, abs=1e-4)
+
+
+def test_heat_flux_limit_without_its_factor_fails():
+    """A factor of zero would switch the limit off without a word."""
+    with pytest.raises(ValueError, match="no heat_k"):
+        Phase("entry", None, uniform(3), 1e4, (5, 80), limits=(("heat", "heat_flux_W_m2", 6e4),))

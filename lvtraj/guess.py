@@ -25,7 +25,7 @@ def fly(f, y0, T, policy, event=None, n=161):
     ev = None
     if event:
         ev = lambda t, y: event(t, y)
-        ev.terminal, ev.direction = True, getattr(event, "direction", 0)
+        ev.terminal, ev.direction = True, getattr(event, "direction", 0)  # type: ignore[attr-defined]  # (solve_ivp reads them)
     s = solve_ivp(lambda t, y: f(y, *policy(t, y)), (0, T), y0, rtol=1e-6, atol=1e-3, dense_output=True,
                   events=ev, max_step=max(T / 20, 1.0))
     if not s.success:
@@ -34,7 +34,7 @@ def fly(f, y0, T, policy, event=None, n=161):
     Te = s.t[-1]
     t = np.linspace(0, Te, n)
     y = s.sol(t)
-    u = [policy(a, b) for a, b in zip(t, y.T)]
+    u = [policy(a, b) for a, b in zip(t, y.T, strict=True)]
     return PhaseData(t / Te, Te, y[:3], y[3:6], y[6], np.array([a for a, _ in u]).T,
                      np.array([a for _, a in u], float)), y[:, -1], hit
 
@@ -185,7 +185,7 @@ class Guess:
 
 def _event(fun, direction=1):
     f = lambda t, y: fun(y)
-    f.direction = direction
+    f.direction = direction  # type: ignore[attr-defined]  # (solve_ivp reads it)
     return f
 
 

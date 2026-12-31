@@ -16,8 +16,6 @@ with the owner and to be worked on; the issue holds the plan.
       not cross-checked.
 - [ ] **`axial_accel_g` limit is two-sided** (#3) in `NLP.add` (-L <= a <= L), but the comments in `vehicle.xsd` and the
       example XML call every limit an upper bound. Intent unverified; document or change with the owner.
-- [ ] **Limits naming an absent phase are skipped silently** (`Mission.phase`, `report.summary`), e.g. a limit on
-      `boostback` only in downrange mode. Conflicts with "fail, never fall back".
 - [ ] **Sutton-Graves heat flux is assembled in `ocp.NLP.add`** (via `Phase.heat_k`), mission physics in the
       generic module (rule 5). `verify.path_quantities` is the separate version for refinement and report;
       `tests/reference.py` checks both.

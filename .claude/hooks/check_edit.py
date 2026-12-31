@@ -1,5 +1,6 @@
 """PostToolUse hook for Edit|Write: fast check of the edited file only. Never runs solves or tests.
 
+every file        -> scripts/code_rules.py (names, comments, Markdown)
 .py               -> ruff check (rules from pyproject.toml)
 configs/*.xml     -> lvtraj.config.load (XSD + cross-checks)
 lvtraj/vehicle.xsd -> config.load of every configs/*.xml
@@ -24,14 +25,21 @@ def check_py(rel):
 
 def check_xml(files):
     sys.path.insert(0, str(ROOT))
+    from lxml import etree
     from lvtraj import config
     errs = []
     for f in files:
         try:
             config.load(ROOT / f)
-        except Exception as e:                           # ConfigError, or a parse error from lxml
+        except (config.ConfigError, etree.XMLSyntaxError) as e:
             errs.append(f"{f}: {type(e).__name__}: {e}")
     return errs
+
+
+def check_code_rules(rel):
+    command = [sys.executable, "scripts/code_rules.py", rel]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=15)
+    return (result.stdout + result.stderr).splitlines() if result.returncode else []
 
 
 def main():
@@ -55,6 +63,7 @@ def main():
         errs = check_xml([rel])
     elif rel == "lvtraj/vehicle.xsd":
         errs = check_xml(sorted(x.relative_to(ROOT).as_posix() for x in (ROOT / "configs").glob("*.xml")))
+    errs += check_code_rules(rel)
     if errs:
         print(f"check_edit: {rel} has problems:\n" + "\n".join(errs), file=sys.stderr)
         return 2

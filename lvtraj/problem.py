@@ -1,6 +1,8 @@
 """Mission definition: phase table, branch links, objective, staged solution and mesh refinement."""
 from dataclasses import dataclass
+from itertools import pairwise
 import time
+from typing import Any
 import numpy as np
 import casadi as ca
 from . import models as M
@@ -13,6 +15,10 @@ RETURN = ["flip", "boostback", "coast", "entry", "aero", "landing"]
 _K = dict(rise=3, ascent=36, s2_coast=3, s2_burn1=10, s2_burn2=22, flip=8, boostback=12, coast=24, entry=8,
           aero=24, landing=14)
 LANDING_R, LANDING_V = 1e3, 1e2                  # m, m/s: touchdown needs tighter scaling than the flight
+
+
+def _burn_bounds(burn, throttle_min) -> dict[str, Any]:
+    return dict(throttle=(throttle_min, burn.throttle_max), T=(burn.min_duration_s, burn.max_duration_s))
 
 
 @dataclass
@@ -74,7 +80,7 @@ class Mission:
         dn = dict(rate_max=r.max_attitude_rate_deg_s * deg,
                   h_min=r.pad_altitude_m if self.mode == "rtls" else 0.0, branch="return", mass_scale=self.scale_s1)
         aft = dict(alpha_max_deg=r.max_alpha_deg, aft=True)
-        burn = lambda b: dict(throttle=(th1, b.throttle_max), T=(b.min_duration_s, b.max_duration_s))
+
         if name == "rise":
             return Phase(**k, mass_scale=self.scale_stack, T=(0.5, 60), throttle=(1, 1), b_fixed=np.array([0, 0, 1.0]))
         if name == "ascent":
@@ -91,11 +97,11 @@ class Mission:
         if name == "aero":
             return Phase(**k, T=(5, 600), **dn, **aft)
         if name == "boostback":
-            return Phase(**k, **burn(r.boostback), **dn)
+            return Phase(**k, **_burn_bounds(r.boostback, th1), **dn)
         if name == "entry":
-            return Phase(**k, **burn(r.entry), **dn, **aft)
+            return Phase(**k, **_burn_bounds(r.entry, th1), **dn, **aft)
         if name == "landing":
-            return Phase(**k, **burn(r.landing), **dn)
+            return Phase(**k, **_burn_bounds(r.landing, th1), **dn)
         raise KeyError(name)
 
     # ---- NLP assembly ----
@@ -114,7 +120,7 @@ class Mission:
             P.con(f"link {a}>{b} v", vel(a, -1) - vel(b, 0), scale=SCALE_V)
             P.con(f"link {a}>{b} b", axis(a, -1) - axis(b, 0))
         if "rise" in d:
-            pay = P.var("payload", (1, 1), 0, np.inf, payload0 / self.scale_payload) * self.scale_payload
+            pay = P.var("payload", (1, 1), (0, np.inf), payload0 / self.scale_payload) * self.scale_payload
             stack2 = self.s2_wet + pay
             P.con("pad position", pos("rise", 0), scale=SCALE_R)
             P.con("pad velocity", vel("rise", 0), scale=SCALE_V)
@@ -159,7 +165,7 @@ class Mission:
                 P.con("sep velocity", vel("flip", 0) - y[3:6], scale=SCALE_V)
                 P.con("sep axis", axis("flip", 0) - b)
                 P.obj += mass("flip", 0) / self.scale_s1
-            for a, b in zip(seq, seq[1:]):
+            for a, b in pairwise(seq):
                 link(a, b)
                 P.con(f"mass {a}>{b}", mass(a, -1) - mass(b, 0), scale=self.scale_s1)
             P.con("touchdown mass", mass("landing", -1) - self.s1_end, 0, np.inf, scale=self.scale_s1)
@@ -210,6 +216,14 @@ class Mission:
                 excess[n] = np.maximum(excess[n], peaks[n][x.quantity] / x.value - 1)
         return excess
 
+    def _check_aero_tables(self, phase_peaks):
+        """The solver holds the last value of a table beyond its end, so a solution that gets there is not valid."""
+        for name, peak in phase_peaks.items():
+            _, _, aero, _ = self._model(name)
+            if peak["mach"] > aero.mach[-1]:
+                raise SolveError(f"[{self.mode}] phase '{name}' reaches Mach {peak['mach']:.1f}, but its aerodynamic table "
+                                 f"ends at Mach {aero.mach[-1]:g}")
+
     def _refine(self, err, tol, excess, excess_tol):
         """Split every interval whose local error or excess over a path limit is above its tolerance.
 
@@ -222,7 +236,7 @@ class Mission:
             over = np.maximum(excess[n], 0) / (0.3 * excess_tol)
             for_limits = np.where(excess[n] > excess_tol, np.clip(np.ceil(over ** 0.5), 2, 4), 1)
             parts = np.maximum(parts, for_limits).astype(int)
-            self.mesh[n] = np.concatenate([np.full(p, w / p) for w, p in zip(self.mesh[n], parts)])
+            self.mesh[n] = np.concatenate([np.full(p, w / p) for w, p in zip(self.mesh[n], parts, strict=True)])
 
     def solve(self, warm=None):
         """warm: Result of a neighbouring case with the same recovery mode."""
@@ -266,4 +280,5 @@ class Mission:
         st["limit_excess_percent"] = float(100 * worst_excess)
         self.log(f"  mesh error {worst:.2f} m, path limits exceeded by up to {100 * worst_excess:.2f} %")
         phase_peaks = {n: {quantity: float(p.max()) for quantity, p in peaks[n].items()} for n in peaks}
+        self._check_aero_tables(phase_peaks)
         return Result(c, sol, pay, st, self, phase_peaks)

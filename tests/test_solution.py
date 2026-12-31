@@ -2,6 +2,7 @@
 import dataclasses
 import json
 import re
+from itertools import pairwise
 import casadi as ca
 import numpy as np
 import pytest
@@ -89,7 +90,7 @@ def test_branches_are_continuous(sol):
     stage2 = ["rise", "ascent", "s2_coast", "s2_burn1", "s2_burn2"]
     stage1 = ["ascent"] + [n for n in ref.RETURN if n in p]
     for branch in (stage2, stage1):
-        for a, b in zip(branch, branch[1:]):
+        for a, b in pairwise(branch):
             assert np.linalg.norm(p[a].r[:, -1] - p[b].r[:, 0]) < 0.1, (a, b)
             assert np.linalg.norm(p[a].v[:, -1] - p[b].v[:, 0]) < 1e-3, (a, b)
             assert np.linalg.norm(p[a].b[:, -1] - p[b].b[:, 0]) < 1e-5, (a, b)
@@ -171,6 +172,27 @@ def test_reported_loads(sol, quantity):
     for name, h in report.histories(sol).items():
         expected = ref.path_quantity(sol.cfg, name, sol.phases[name], quantity)
         assert h[report.QUANT[quantity]] == pytest.approx(expected, rel=1e-3, abs=1), name
+
+
+def test_flight_beyond_the_aerodynamic_table_fails():
+    """Stage 2 passes Mach 10 below 86 km. The solver would silently keep using the last value of the table."""
+    with pytest.raises(SolveError, match="s2_.*reaches Mach 1.*ends at Mach 9"):
+        solve({"recovery/mode": "expendable", "stage2/aero/mach": "0 2 4 8 9"})
+
+
+def test_transfer_orbit_is_not_limited_by_the_aerodynamic_table():
+    """At perigee the speed corresponds to Mach 36, beyond the end of the table, but there is no air to speak of."""
+    sol = solve({"recovery/mode": "expendable", "orbit/apogee_km": 35786, "numerics/guess_payload_kg": 5000})
+    assert sol.peaks["s2_burn2"]["mach"] < 30
+
+
+def test_limits_of_phases_that_are_not_flown_are_reported(solutions):
+    not_applied = {mode: report.summary(sol, report.histories(sol))["limits_not_applied"]
+                   for mode, sol in ((mode, solutions(mode)) for mode in ("downrange", "rtls"))}
+    assert not_applied["rtls"] == {}
+    assert not_applied["downrange"]["return_heat"] == ["boostback"]
+    text = report.text(report.summary(solutions("downrange"), report.histories(solutions("downrange"))))
+    assert "limit return_heat not applied in boostback: not flown" in text
 
 
 def test_limit_exceeded_between_points_fails_without_refinement():

@@ -23,7 +23,8 @@ def iip(frame, r, v):
     w = np.array([0, 0, M.OMEGA])
     V = frame.C @ v + np.cross(w, R)
     d, h = np.linalg.norm(R), np.cross(R, V)
-    rs = np.linalg.norm(M.geodetic_to_ecef(*M.ecef_to_geodetic(R)[:2], 0.0))
+    lat_deg, lon_deg, _ = M.ecef_to_geodetic(R)
+    rs = np.linalg.norm(M.geodetic_to_ecef(lat_deg, lon_deg, 0.0))
     if d <= rs:
         return M.ecef_to_geodetic(R)[:2]
     ev = np.cross(V, h) / M.MU - R / d
@@ -115,9 +116,11 @@ def summary(res, H):
         if not used:
             continue
         peak = {n: res.peaks[n][x.quantity] for n in used}
-        n = max(peak, key=peak.get)
+        n = max(peak, key=lambda phase: peak[phase])
         limits.append(dict(id=x.id, quantity=x.quantity, limit=x.value, peak=peak[n], peak_phase=n,
                            active=peak[n] > 0.995 * x.value, payload_gain_per_percent_kg=price[x.id]))
+    not_applied = {x.id: [phase for phase in x.phases if phase not in H] for x in c.path_constraints.limits}
+    not_applied = {limit_id: phases for limit_id, phases in not_applied.items() if phases}
     covered = {(x.quantity, n) for x in c.path_constraints.limits for n in x.phases}
     free = {q: {n: res.peaks[n][q] for n in H if (q, n) not in covered} for q in QUANT}
     phases = []
@@ -135,7 +138,7 @@ def summary(res, H):
              fairing=dict(time_s=float(J["t_s"][0]), altitude_km=float(J["alt_m"][0] / 1e3),
                           flux_at_jettison_W_m2=float(free_molecular[0]),
                           peak_flux_after_W_m2=float(free_molecular.max()), limit_W_m2=c.ascent.fairing_heat_flux_W_m2),
-             limits=limits, unconstrained_peaks=free,
+             limits=limits, limits_not_applied=not_applied, unconstrained_peaks=free,
              open_loop_check=open_loop(res), solver=res.stats)
     if mis.back:
         L = H["landing"]
@@ -176,7 +179,7 @@ def plot(res, H, out):
               ("q_Pa", 1e3, "Dynamic pressure [kPa]"), ("heat_flux_W_m2", 1e3, "Stagnation heat flux [kW/m²]"),
               ("axial_accel_g", 1, "Sensed axial acceleration [g]"), ("pitch_deg", 1, "Body-axis pitch [deg]")]
     fig, axs = plt.subplots(4, 2, figsize=(10, 11), sharex=True)
-    for ax, (k, sc, lab) in zip(axs.flat, panels):
+    for ax, (k, sc, lab) in zip(axs.flat, panels, strict=False):
         for name, c, ns in _groups(H):
             ax.plot(cat(ns, "t_s"), cat(ns, k) / sc, color=c, label=name)
             for x in res.cfg.path_constraints.limits:
@@ -202,7 +205,7 @@ def write(res, out):
         w = csv.writer(f)
         w.writerow(COLS)
         for h in H.values():
-            w.writerows(zip(*[h[c] for c in COLS]))
+            w.writerows(zip(*[h[c] for c in COLS], strict=True))
     plot(res, H, out)
     return s
 
@@ -222,6 +225,8 @@ def text(s):
     L += [f"  {x['id']:<18}{x['peak']:10.4g}{x['limit']:10.4g}  {x['peak_phase']:<10}"
           + (f"{x['payload_gain_per_percent_kg']:14.2f} kg" if x["active"] else f"{'not active':>17}")
           for x in s["limits"]]
+    L += [f"  limit {limit_id} not applied in {', '.join(phases)}: not flown"
+          for limit_id, phases in s["limits_not_applied"].items()]
     L += [f"  open loop {k}: {v:.3g}" for k, v in s["open_loop_check"].items()]
     return "\n".join(L)
 
@@ -231,7 +236,7 @@ def plot_compare(rows, out, name):
     y = np.arange(len(rows))[::-1]
     v = [r["payload_kg"] / 1e3 for r in rows]
     ax.barh(y, v, height=0.5, color=BLUE)
-    for a, b in zip(y, v):
+    for a, b in zip(y, v, strict=True):
         ax.text(b + 0.01 * max(v), a, f"{b:.1f} t", va="center")
     ax.set_yticks(y, [r["mode"] for r in rows]), ax.grid(False), ax.set_xticks([])
     ax.spines[:].set_visible(False)

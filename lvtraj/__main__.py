@@ -44,9 +44,9 @@ def main(argv=None):
                 pay.append(res.payload_kg)
             out.mkdir(parents=True, exist_ok=True)
             with open(out / "sweep.csv", "w", newline="") as f:
-                csv.writer(f).writerows([[a.param, "payload_kg"], *zip(a.values, pay)])
+                csv.writer(f).writerows([[a.param, "payload_kg"], *zip(a.values, pay, strict=True)])
             report.plot_sweep(a.values, pay, a.param, out / "sweep.png", f"{cfg.name} [{cfg.recovery.mode}]")
-            for v, p_ in zip(a.values, pay):
+            for v, p_ in zip(a.values, pay, strict=True):
                 print(f"  {a.param} = {v:<10g} payload {p_:9.1f} kg")
     except (ConfigError, GuessError, SolveError) as e:
         sys.exit(f"FAILED: {e}")

@@ -8,6 +8,7 @@ from scipy.integrate import solve_ivp
 from scipy.interpolate import PchipInterpolator
 from . import models as M
 
+SPEED_OF_SOUND_KNOWN_UP_TO_M = 86e3
 PEAK_SAMPLES = np.linspace(0, 1, 21)
 
 def make_rhs(frame, engine, n_eng, aero, drag_factor):
@@ -80,13 +81,14 @@ def interval_errors(f, d):
 
 
 def path_quantities(frame, f, heat_k, y, b, th):
-    """Quantities that are limited along the path, at one state: those of the XML by their name there, and `alpha_deg`.
+    """Quantities that are limited along the path, at one state: those of the XML by their name there, `alpha_deg` and `mach`.
 
-    Acceleration is signed. The angle of attack is that between body axis and velocity line, for either flight direction.
+    Acceleration is signed. `mach` is 0 above 86 km, where the standard atmosphere gives no speed of sound. The angle of attack is that between body axis and velocity line, for either flight direction.
     Sensed acceleration is the total minus that of the same state with a massive vehicle (gravity and frame terms only).
     """
     r, v = y[:3], y[3:6]
-    rho, _, _ = M.us76(frame.to_geodetic(r)[2])
+    height_m = frame.to_geodetic(r)[2]
+    rho, _, speed_of_sound = M.us76(height_m)
     speed = np.linalg.norm(v)
     sensed = f(y, b, th)[3:6] - f(np.r_[r, v, 1e30], b, th)[3:6]
     q = 0.5 * rho * speed ** 2
@@ -94,7 +96,7 @@ def path_quantities(frame, f, heat_k, y, b, th):
     sin_alpha = across / speed if speed > 0.5 else 0.0
     return {"dynamic_pressure_Pa": q, "heat_flux_W_m2": heat_k * np.sqrt(rho) * speed ** 3,
             "axial_accel_g": sensed @ b / M.G0, "alpha_deg": np.degrees(np.arctan2(across, along)),
-            "q_alpha_Pa_deg": np.degrees(q * sin_alpha)}
+            "mach": speed / speed_of_sound if height_m <= SPEED_OF_SOUND_KNOWN_UP_TO_M else 0.0, "q_alpha_Pa_deg": np.degrees(q * sin_alpha)}
 
 
 def interval_peaks(frame, f, heat_k, d):
@@ -106,7 +108,7 @@ def interval_peaks(frame, f, heat_k, d):
     for k in range((len(d.s) - 1) // 2):
         flown = _fly_interval(f, d, k, node(d, k))
         samples = [path_quantities(frame, f, heat_k, flown.sol(t), *control(d, k, x))
-                   for x, t in zip(PEAK_SAMPLES, flown.t[0] + PEAK_SAMPLES * (flown.t[-1] - flown.t[0]))]
+                   for x, t in zip(PEAK_SAMPLES, flown.t[0] + PEAK_SAMPLES * (flown.t[-1] - flown.t[0]), strict=True)]
         peaks.append({quantity: max(abs(sample[quantity]) for sample in samples) for quantity in samples[0]})
     return {quantity: np.array([peak[quantity] for peak in peaks]) for quantity in peaks[0]}
 

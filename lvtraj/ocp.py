@@ -19,14 +19,18 @@ class Phase:
     mass_scale: float
     T: tuple                         # (lb, ub) duration [s]
     throttle: tuple = (0.0, 0.0)     # (lb, ub); equal bounds fix the throttle
-    b_fixed: np.ndarray = None       # fixed body axis (vertical rise)
-    alpha_max_deg: float = None      # total angle of attack limit
+    b_fixed: np.ndarray | None = None       # fixed body axis (vertical rise)
+    alpha_max_deg: float | None = None      # total angle of attack limit
     aft: bool = False                # engines-first flight: b opposes velocity
     limits: tuple = ()               # (id, quantity, value) path constraints
-    heat_k: float = 0.0              # Sutton-Graves C/sqrt(rn): flux = k*sqrt(rho)*V^3
-    rate_max: float = None           # rad/s, body axis
+    heat_k: float = np.nan           # Equation: heat flux = heat_k * sqrt(rho) * V^3 (Sutton-Graves)
+    rate_max: float | None = None           # rad/s, body axis
     h_min: float = 0.0
     branch: str = "ascent"
+
+    def __post_init__(self):
+        if np.isnan(self.heat_k) and any(quantity == "heat_flux_W_m2" for _, quantity, _ in self.limits):
+            raise ValueError(f"phase '{self.name}' has a heat flux limit but no heat_k")
 
 
 @dataclass
@@ -62,11 +66,11 @@ class NLP:
         self.obj = 0
         self.ph = {}
 
-    def var(self, name, shape, lb, ub, x0):
+    def var(self, name, shape, bounds, x0):
         x = ca.MX.sym(name, *shape)
         full = lambda a: np.broadcast_to(np.asarray(a, float), shape).ravel(order="F")
         self.w.append(ca.vec(x))
-        self.lbw.append(full(lb)), self.ubw.append(full(ub)), self.w0.append(full(x0))
+        self.lbw.append(full(bounds[0])), self.ubw.append(full(bounds[1])), self.w0.append(full(x0))
         return x
 
     def con(self, name, expr, lb=0.0, ub=0.0, scale=1.0):
@@ -80,18 +84,18 @@ class NLP:
     def add(self, p: Phase, guess: PhaseData, smooth=1e-5):
         K, N = len(p.mesh), 2 * len(p.mesh) + 1
         g = guess.resample(points(p.mesh))
-        r = self.var(p.name + "_r", (3, N), -np.inf, np.inf, g.r / SCALE_R)
-        v = self.var(p.name + "_v", (3, N), -np.inf, np.inf, g.v / SCALE_V)
-        m = self.var(p.name + "_m", (1, N), 1e-3, np.inf, (g.m / p.mass_scale)[None])
-        T = self.var(p.name + "_T", (1, 1), p.T[0] / SCALE_T, p.T[1] / SCALE_T,
+        r = self.var(p.name + "_r", (3, N), (-np.inf, np.inf), g.r / SCALE_R)
+        v = self.var(p.name + "_v", (3, N), (-np.inf, np.inf), g.v / SCALE_V)
+        m = self.var(p.name + "_m", (1, N), (1e-3, np.inf), (g.m / p.mass_scale)[None])
+        T = self.var(p.name + "_T", (1, 1), (p.T[0] / SCALE_T, p.T[1] / SCALE_T),
                      np.clip(g.T, *p.T) / SCALE_T)
         if p.b_fixed is None:
-            b = self.var(p.name + "_b", (3, N), -1.1, 1.1, g.b)
+            b = self.var(p.name + "_b", (3, N), (-1.1, 1.1), g.b)
             # the first column is linked to an axis that is already unit length; constraining it again is redundant
             self.con(p.name + ":unit axis", ca.sum1(b[:, 1:] ** 2), 1, 1)
         else:
             b = ca.repmat(ca.DM(p.b_fixed), 1, N)
-        th = self.var(p.name + "_th", (1, N), *p.throttle, np.clip(g.th, *p.throttle)[None])
+        th = self.var(p.name + "_th", (1, N), p.throttle, np.clip(g.th, *p.throttle)[None])
         o = p.rhs.map(N)(r=r * SCALE_R, v=v * SCALE_V, m=m * p.mass_scale, b=b, th=th)
         x = ca.vertcat(r, v, m)
         sc = np.r_[[SCALE_R] * 3, [SCALE_V] * 3, p.mass_scale]
@@ -156,11 +160,12 @@ class NLP:
             for name, n in self.gname:
                 worst.append((viol[i:i + n].max(initial=0), name))
                 i += n
-            worst = ", ".join(f"{n}={v:.1e}" for v, n in sorted(worst, reverse=True)[:5])
+            largest = ", ".join(f"{n}={v:.1e}" for v, n in sorted(worst, reverse=True)[:5])
             raise SolveError(f"IPOPT: {st['return_status']} after {st['iter_count']} iterations. "
-                             f"Largest scaled violations: {worst}")
+                             f"Largest scaled violations: {largest}")
         self.val = lambda e: np.array(ca.Function("e", [w], [ca.densify(e)])(sol["x"]))
-        lam, i, price = np.array(sol["lam_g"]).ravel(), 0, {}
+        price: dict[str, float] = {}
+        lam, i = np.array(sol["lam_g"]).ravel(), 0
         for name, n in self.gname:                       # -d(objective)/d(relative limit), summed per limit id
             if ":limit:" in name:
                 lid = name.split(":")[-1]

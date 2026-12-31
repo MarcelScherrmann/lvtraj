@@ -115,18 +115,26 @@ def angle_of_attack_deg(d):
 
 def fly_intervals(rhs, d, samples=41):
     """Each interval of a phase, integrated from its first node with the control polynomial, as densely sampled data."""
-    x = np.linspace(0, 1, samples)
     for i in range(0, len(d.s) - 2, 2):
-        length = (d.s[i + 2] - d.s[i]) * d.T
+        yield fly_interval(rhs, d, i, np.linspace(0, 1, samples))
 
-        def control(z):
-            b = BarycentricInterpolator([0, 0.5, 1], d.b[:, i:i + 3], axis=1)(z)
-            return b / np.linalg.norm(b, axis=0), BarycentricInterpolator([0, 0.5, 1], d.th[i:i + 3])(z)
 
-        flown = solve_ivp(lambda t, y: rhs(y, *control(t / length)), (0, length), np.r_[d.r[:, i], d.v[:, i], d.m[i]],
-                          rtol=1e-8, atol=1e-5, t_eval=x * length)
-        b, th = control(x)
-        yield SimpleNamespace(s=x, T=length, r=flown.y[:3], v=flown.y[3:6], m=flown.y[6], b=b, th=th)
+def fly_interval(rhs, phase, first, fractions):
+    """The interval that starts at column `first`, at the given fractions of its length."""
+    columns = slice(first, first + 3)
+    length = (phase.s[first + 2] - phase.s[first]) * phase.T
+    body_axis = BarycentricInterpolator([0, 0.5, 1], phase.b[:, columns], axis=1)
+    throttle = BarycentricInterpolator([0, 0.5, 1], phase.th[columns])
+
+    def control(fraction):
+        direction = body_axis(fraction)
+        return direction / np.linalg.norm(direction, axis=0), throttle(fraction)
+
+    start = np.r_[phase.r[:, first], phase.v[:, first], phase.m[first]]
+    flown = solve_ivp(lambda time, state: rhs(state, *control(time / length)), (0, length), start,
+                      rtol=1e-8, atol=1e-5, t_eval=fractions * length)
+    axes, throttles = control(fractions)
+    return SimpleNamespace(s=fractions, T=length, r=flown.y[:3], v=flown.y[3:6], m=flown.y[6], b=axes, th=throttles)
 
 
 def integrate(d, f):

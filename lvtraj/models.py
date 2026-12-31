@@ -76,7 +76,7 @@ class SXSpline:
 
         def pick(v):
             out = v[0]
-            for s, d in zip(steps, np.diff(v)):
+            for s, d in zip(steps, np.diff(v), strict=True):
                 if d != 0:
                     out = out + s * d
             return out
