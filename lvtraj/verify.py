@@ -8,6 +8,7 @@ from scipy.integrate import solve_ivp
 from scipy.interpolate import PchipInterpolator
 from . import models as M
 
+PEAK_SAMPLES = np.linspace(0, 1, 21)
 
 def make_rhs(frame, engine, n_eng, aero, drag_factor):
     tab = PchipInterpolator(aero.mach, aero.ca)
@@ -46,15 +47,19 @@ def control(d, k, x):
     return b / np.sqrt(b @ b), float(d.th[i:i + 3] @ L)
 
 
-def propagate_interval(f, d, k, y0):
+def _fly_interval(f, d, k, y0):
     t0, t1 = d.s[2 * k] * d.T, d.s[2 * k + 2] * d.T
 
     def g(t, y):
         return f(y, *control(d, k, (t - t0) / (t1 - t0)))
-    s = solve_ivp(g, (t0, t1), y0, method="DOP853", rtol=1e-9, atol=1e-6)
+    s = solve_ivp(g, (t0, t1), y0, method="DOP853", rtol=1e-9, atol=1e-6, dense_output=True)
     if not s.success:
         raise RuntimeError(f"verification integration failed: {s.message}")
-    return s.y[:, -1]
+    return s
+
+
+def propagate_interval(f, d, k, y0):
+    return _fly_interval(f, d, k, y0).y[:, -1]
 
 
 def node(d, k):
@@ -72,6 +77,35 @@ def interval_errors(f, d):
         dy = propagate_interval(f, d, k, node(d, k)) - node(d, k + 1)
         e[k] = max(np.linalg.norm(dy[:3]), 10 * np.linalg.norm(dy[3:6]))
     return e
+
+
+def path_quantities(frame, f, heat_k, y, b, th):
+    """The quantities that a path limit can apply to, by their name in the XML, at one state. Acceleration is signed.
+
+    Sensed acceleration is the total minus that of the same state with a massive vehicle (gravity and frame terms only).
+    """
+    r, v = y[:3], y[3:6]
+    rho, _, _ = M.us76(frame.to_geodetic(r)[2])
+    speed = np.linalg.norm(v)
+    sensed = f(y, b, th)[3:6] - f(np.r_[r, v, 1e30], b, th)[3:6]
+    q = 0.5 * rho * speed ** 2
+    sin_alpha = np.linalg.norm(np.cross(v, b)) / speed if speed > 0.5 else 0.0
+    return {"dynamic_pressure_Pa": q, "heat_flux_W_m2": heat_k * np.sqrt(rho) * speed ** 3,
+            "axial_accel_g": sensed @ b / M.G0, "q_alpha_Pa_deg": np.degrees(q * sin_alpha)}
+
+
+def interval_peaks(frame, f, heat_k, d):
+    """Largest magnitude of each path quantity in each interval of a phase: {quantity: array over the intervals}.
+
+    Evaluated along the re-integrated trajectory, so peaks between the points of the optimiser are included.
+    """
+    peaks = []
+    for k in range((len(d.s) - 1) // 2):
+        flown = _fly_interval(f, d, k, node(d, k))
+        samples = [path_quantities(frame, f, heat_k, flown.sol(t), *control(d, k, x))
+                   for x, t in zip(PEAK_SAMPLES, flown.t[0] + PEAK_SAMPLES * (flown.t[-1] - flown.t[0]))]
+        peaks.append({quantity: max(abs(sample[quantity]) for sample in samples) for quantity in samples[0]})
+    return {quantity: np.array([peak[quantity] for peak in peaks]) for quantity in peaks[0]}
 
 
 def propagate_phase(f, d, y0):

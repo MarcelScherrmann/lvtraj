@@ -22,7 +22,7 @@ The log prints one line per NLP: `ascent only`, `return only`, `joint`, `refined
 | `SolveError [mode: ascent only]` | ascent, separation mass fixed | `guess_return_propellant_kg` too high, or payload guess unreachable |
 | `SolveError [mode: return only]` | return from fixed separation | burn bounds, engines, `max_alpha_deg`, return limits |
 | `SolveError [mode: joint]` | full problem | which constraints are listed |
-| `mesh error ... after N refinements` | refinement | which phase has the largest `interval_errors` |
+| `after N refinements: mesh error ..., path limits exceeded ...` | refinement | which phase has the largest `interval_errors` or `interval_peaks` |
 
 ## 2. Read the violation list
 

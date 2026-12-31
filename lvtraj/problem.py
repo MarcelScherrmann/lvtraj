@@ -22,6 +22,7 @@ class Result:
     payload_kg: float
     stats: dict
     mission: object
+    peaks: dict                      # {phase: {path quantity: peak}}, along the re-integrated trajectory
 
 
 class Mission:
@@ -193,14 +194,31 @@ class Mission:
     def errors(self, sol):
         return {n: verify.interval_errors(self.np_rhs(n), d) for n, d in sol.items()}
 
-    def _refine(self, err, tol):
-        """Split every interval whose local error exceeds tol, using the 5th-order local error of the scheme."""
-        changed = False
+    def interval_peaks(self, sol):
+        """Peaks along the re-integrated trajectory: {phase: {path quantity: array over the intervals}}."""
+        return {n: verify.interval_peaks(self.fr, self.np_rhs(n), self.phase(n).heat_k, d) for n, d in sol.items()}
+
+    def _limit_excess(self, peaks):
+        """Relative excess over the path limits in every interval: {phase: array}, 0 where all limits hold."""
+        excess = {n: np.zeros(len(mesh)) for n, mesh in self.mesh.items()}
+        for x in self.c.path_constraints.limits:
+            for n in set(x.phases) & set(peaks):
+                excess[n] = np.maximum(excess[n], peaks[n][x.quantity] / x.value - 1)
+        return excess
+
+    def _refine(self, err, tol, excess, excess_tol):
+        """Split every interval whose local error or excess over a path limit is above its tolerance.
+
+        The number of parts follows from how the two shrink with the interval length: 5th order for the local error,
+        2nd order for a peak between two points. Next to a jump in throttle the peak shrinks more slowly or not at all;
+        the run then fails after the last refinement.
+        """
         for n, e in err.items():
-            parts = np.where(e > tol, np.clip(np.ceil((e / (0.3 * tol)) ** 0.2), 2, 4), 1).astype(int)
-            changed |= bool((parts > 1).any())
+            parts = np.where(e > tol, np.clip(np.ceil((e / (0.3 * tol)) ** 0.2), 2, 4), 1)
+            over = np.maximum(excess[n], 0) / (0.3 * excess_tol)
+            for_limits = np.where(excess[n] > excess_tol, np.clip(np.ceil(over ** 0.5), 2, 4), 1)
+            parts = np.maximum(parts, for_limits).astype(int)
             self.mesh[n] = np.concatenate([np.full(p, w / p) for w, p in zip(self.mesh[n], parts)])
-        return changed
 
     def solve(self, warm=None):
         """warm: Result of a neighbouring case with the same recovery mode."""
@@ -225,15 +243,23 @@ class Mission:
                 g2, _, _ = self._run("return only", g2, self.back, None, fixed_sep=(y, b))
                 guess = guess | g2
         sol, pay, st = self._run("joint", guess, names, pay)
-        tol = c.numerics.mesh_tol_m
+        tol, excess_tol = c.numerics.mesh_tol_m, c.numerics.limit_tol_percent / 100
         for i in range(c.numerics.max_refinements + 1):
             err = self.errors(sol)
             worst = max(e.max() for e in err.values())
-            if worst <= tol:
+            peaks = self.interval_peaks(sol)
+            excess = self._limit_excess(peaks)
+            worst_excess = max(e.max() for e in excess.values())
+            if worst <= tol and worst_excess <= excess_tol:
                 break
             if i == c.numerics.max_refinements:
-                raise SolveError(f"[{self.mode}] mesh error {worst:.1f} m still above {tol} m after {i} refinements")
-            self._refine(err, tol)
+                raise SolveError(
+                    f"[{self.mode}] after {i} refinements: mesh error {worst:.1f} m (allowed: {tol:g} m), path limits "
+                    f"exceeded by up to {100 * worst_excess:.2f} % (allowed: {100 * excess_tol:g} %)")
+            self._refine(err, tol, excess, excess_tol)
             sol, pay, st = self._run(f"refined mesh {i + 1}", sol, names, pay, warm=True)
         st["mesh_error_m"] = float(worst)
-        return Result(c, sol, pay, st, self)
+        st["limit_excess_percent"] = float(100 * worst_excess)
+        self.log(f"  mesh error {worst:.2f} m, path limits exceeded by up to {100 * worst_excess:.2f} %")
+        phase_peaks = {n: {quantity: float(p.max()) for quantity, p in peaks[n].items()} for n in peaks}
+        return Result(c, sol, pay, st, self, phase_peaks)

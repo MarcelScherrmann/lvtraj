@@ -85,9 +85,14 @@ def test_two_physics_implementations_agree(name):
 
 @pytest.mark.parametrize("limit, value", [("return_q", 70000), ("return_q_alpha", 300000)])
 def test_constraint_price_matches_finite_difference(solutions, limit, value):
-    """The reported payload value of a limit must equal the change found by re-solving. q-alpha is constrained squared."""
+    """The reported payload value of a limit must equal the change found by re-solving. q-alpha is constrained squared.
+
+    The large limit tolerance keeps the mesh of the base solution. A different mesh would move the payload by some 0.1 kg,
+    which is not negligible next to the change that is measured here."""
     base, key = solutions("downrange"), f"path_constraints/limit[@id='{limit}']"
-    up, dn = (solve({"recovery/mode": "downrange", key: k * value}, warm=base) for k in (1.01, 0.99))
+    same_mesh = {"recovery/mode": "downrange", "numerics/limit_tol_percent": 100}
+    up, dn = (solve(same_mesh | {key: k * value}, warm=base) for k in (1.01, 0.99))
+    assert all(len(x.phases[n].s) == len(d.s) for x in (up, dn) for n, d in base.phases.items())
     fd = (up.payload_kg - dn.payload_kg) / 2
     assert base.stats["payload_per_percent_kg"][limit] == pytest.approx(fd, rel=0.04)
 

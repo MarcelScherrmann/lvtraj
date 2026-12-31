@@ -53,7 +53,7 @@ uv run ruff check .                                                # error rules
 
 ```
 case.xml -> config.load -> Mission(cfg) -> Guess -> NLP: ascent only -> NLP: return only -> NLP: joint
-         -> verify.interval_errors <-> mesh refinement -> Result -> report.write
+         -> verify.interval_errors, interval_peaks <-> mesh refinement -> Result -> report.write
 ```
 
 | File | Role | Start at |

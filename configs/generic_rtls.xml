@@ -122,6 +122,7 @@
     <ipopt_tol>1e-6</ipopt_tol>
     <ipopt_max_iter>1500</ipopt_max_iter>
     <mesh_tol_m>5</mesh_tol_m>
+    <limit_tol_percent>0.5</limit_tol_percent>
     <max_refinements>3</max_refinements>
     <guess_payload_kg>12000</guess_payload_kg>
     <guess_return_propellant_kg>60000</guess_return_propellant_kg>

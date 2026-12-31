@@ -17,7 +17,7 @@ paths:
 - Path limits are named `phase:limit:id`; `NLP.solve` groups multipliers by the id after the last colon.
 - Every new phase needs explicit duration bounds from the XML (rule 1); the existing hard-coded ones are a known
   issue, not a pattern.
-- Never change `acceptable_iter`, `constr_viol_tol`, `ipopt_tol` or `mesh_tol_m` to make a case pass.
+- Never change `acceptable_iter`, `constr_viol_tol`, `ipopt_tol`, `mesh_tol_m` or `limit_tol_percent` to make a case pass.
 - The unit-axis constraint skips column 0 on purpose (`docs/decisions/0003-unit-axis-skips-first-column.md`).
 - Check that a new constraint covers every phase it should; unconstrained phases get exploited
   (`docs/decisions/0005-limits-on-all-return-phases.md`).

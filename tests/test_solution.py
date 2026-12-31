@@ -9,6 +9,7 @@ import reference as ref
 from conftest import CASE, ROOT, solve
 from lxml import etree
 from lvtraj import config, report
+from lvtraj.ocp import SolveError
 from lvtraj.problem import Mission
 
 
@@ -120,12 +121,19 @@ def test_angle_of_attack(sol):
             assert np.degrees(np.arccos(np.clip(cos, -1, 1))).max() <= limit + 0.05, name
 
 
+def flown_peak(sol, name, quantity):
+    """Peak along the trajectory that results from flying the controls through each interval from its first node."""
+    return max(ref.path_quantity(sol.cfg, name, flown, quantity).max()
+               for flown in ref.fly_intervals(sol.mission.np_rhs(name), sol.phases[name]))
+
+
 def test_path_limits(sol):
     for x in sol.cfg.path_constraints.limits:
         for name in x.phases:
             if name in sol.phases:
                 peak = ref.path_quantity(sol.cfg, name, sol.phases[name], x.quantity).max()
                 assert peak <= 1.005 * x.value, (x.id, name)
+                assert flown_peak(sol, name, x.quantity) <= 1.0051 * x.value, (x.id, name, "between mesh points")
 
 
 def test_reported_peaks(sol):
@@ -133,7 +141,7 @@ def test_reported_peaks(sol):
     reported = {x["id"]: x for x in report.summary(sol, report.histories(sol))["limits"]}
     expected = {}
     for x in sol.cfg.path_constraints.limits:
-        peaks = {n: ref.path_quantity(sol.cfg, n, sol.phases[n], x.quantity).max() for n in x.phases if n in sol.phases}
+        peaks = {n: flown_peak(sol, n, x.quantity) for n in x.phases if n in sol.phases}
         if peaks:
             expected[x.id] = peaks
     assert set(reported) == set(expected)
@@ -147,6 +155,19 @@ def test_reported_acceleration(sol):
     for name, h in report.histories(sol).items():
         expected = ref.path_quantity(sol.cfg, name, sol.phases[name], "axial_accel_g")
         assert np.abs(h["axial_accel_g"]) == pytest.approx(expected, abs=1e-3), name
+
+
+@pytest.mark.parametrize("quantity", ["dynamic_pressure_Pa", "heat_flux_W_m2", "q_alpha_Pa_deg"])
+def test_reported_loads(sol, quantity):
+    for name, h in report.histories(sol).items():
+        expected = ref.path_quantity(sol.cfg, name, sol.phases[name], quantity)
+        assert h[report.QUANT[quantity]] == pytest.approx(expected, rel=1e-3, abs=1), name
+
+
+def test_limit_exceeded_between_points_fails_without_refinement():
+    """The mesh error is allowed to be large here, so only the path limits can stop the run."""
+    with pytest.raises(SolveError, match="path limits exceeded by up to 1"):
+        solve({"recovery/mode": "downrange", "numerics/max_refinements": 0, "numerics/mesh_tol_m": 1e9})
 
 
 def test_reported_landing_site(rtls):
