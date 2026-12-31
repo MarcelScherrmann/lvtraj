@@ -46,7 +46,8 @@ uv run ruff check .                                                # error rules
 9. **Explain payload changes.** Explain any unintended payload change above 5 kg. Do not move on until it is
    explained.
 10. **Invented data only.** Never commit real vehicle or company data. Example data stays invented.
-11. **Ask first** before adding a dependency, changing `docs/baseline.json`, or pushing.
+11. **Ask first** before adding a dependency, pushing, or changing an existing line in a protected file (baseline, tests, CI,
+    settings, check scripts; `scripts/protected_changes.py`). Such a change gets its own commit.
 12. **One topic per branch, small commits.** Update docs and `CHANGELOG.md` in the same commit as the change.
 
 ## Architecture map

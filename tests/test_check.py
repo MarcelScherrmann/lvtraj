@@ -11,7 +11,7 @@ def test_ci_runs_every_check_in_a_job_of_the_same_name():
     workflow = (ROOT / ".github/workflows/ci.yml").read_text()
     jobs = re.split(r"^  (?=\w+:$)", workflow.split("\njobs:\n")[1], flags=re.MULTILINE)[1:]
     commands = {job.split(":")[0]: re.findall(r"scripts/check\.py (\w+)", job) for job in jobs}
-    assert commands == {name: [name] for name in check.CHECKS}
+    assert {job: names for job, names in commands.items() if names} == {name: [name] for name in check.CHECKS}
 
 
 @pytest.mark.parametrize("exit_codes, expected", [((0, 0), 0), ((1, 0), 1), ((0, 1), 1)])

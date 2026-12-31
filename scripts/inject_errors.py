@@ -86,7 +86,7 @@ def run(name):
                 return name, None, f"original text occurs {code.count(old)} times in {file}: update this script"
             path.write_text(code.replace(old, new))
         p = subprocess.run([sys.executable, "-m", "pytest", "-q", "--tb=line", "-rfE", "-p", "no:cacheprovider",
-                            "--ignore=tests/test_check.py",
+                            "--ignore=tests/test_check.py", "--ignore=tests/test_protected_changes.py",
                             "-k", "not price and not infeasible and not injected"], cwd=tmp, capture_output=True, text=True,
                            env=dict(os.environ, OMP_NUM_THREADS="1", COLUMNS="400"))
     if p.returncode not in (0, 1):                               # 2 and above: the tests did not run
