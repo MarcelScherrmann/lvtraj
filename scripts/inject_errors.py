@@ -3,7 +3,8 @@
 Each error is applied to a temporary copy of the repository. The fast tests run first, and the tests of whole solutions
 only if the fast ones did not notice the error. An error counts as caught only if a test other than the baseline
 comparison fails, because the baseline says that a result changed, not that it is wrong. When a case no longer solves,
-the solution tests fail without having checked anything; the error then counts as caught only if another test fails too.
+the solution tests fail without having checked anything; the error then counts as caught only if another test fails too,
+or if lvtraj itself rejected the solution because its second dynamics disagree or exceed a limit.
 Exit code 1 when an error is not caught, when the tests do not finish in time, or when the unchanged code fails.
 
     uv run --locked python scripts/inject_errors.py                    # all errors
@@ -27,6 +28,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE_TEST = "test_payload_matches_baseline"
 UNSOLVED = "case does not solve|SolveError|GuessError"
+REJECTED_BY_THE_TOOL = r"after \d+ refinements: mesh error"
+OWN_CHECK = "the check with the second dynamics in Mission.solve"
 FAST_TESTS = (("tests/test_ocp.py", "tests/test_physics_properties.py", "tests/test_lvtraj.py"),
               ("-k", "not price and not infeasible and not injected"))
 SOLUTION_TESTS = (("tests/test_solution.py",), ())
@@ -120,7 +123,9 @@ def run(name):
                 output = pytest_output(folder, files, options)
             except TestsDidNotRun as problem:
                 return name, None, str(problem)
-            if re.search(UNSOLVED, output):
+            if re.search(REJECTED_BY_THE_TOOL, output):
+                failed.add(OWN_CHECK)
+            elif re.search(UNSOLVED, output):
                 remark = "the case does not solve; "
             failed |= {test for test, reason in re.findall(r"^(?:FAILED|ERROR) \S+::(\w+)\S*(.*)$", output, re.M)
                        if not re.search(UNSOLVED, reason)}
