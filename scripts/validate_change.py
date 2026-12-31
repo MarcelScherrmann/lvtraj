@@ -60,13 +60,13 @@ def agrees(check, solved_kg, reference_kg, tolerance_kg):
     all_agree = True
     for mode, payload in solved_kg.items():
         if isinstance(payload, Exception):
-            line, ok = f"FAILED: {payload}", False
+            line, within_tolerance = f"FAILED: {payload}", False
         else:
             difference_kg = payload - reference_kg[mode]
-            ok = abs(difference_kg) <= tolerance_kg
-            line = f"{payload:10.1f} kg {difference_kg:+7.1f} kg  {'ok' if ok else f'ABOVE {tolerance_kg:g} kg'}"
+            within_tolerance = abs(difference_kg) <= tolerance_kg
+            line = f"{payload:10.1f} kg {difference_kg:+7.1f} kg  {'ok' if within_tolerance else f'ABOVE {tolerance_kg:g} kg'}"
         print(f"{check:<22}{mode:<12}{line}", flush=True)
-        all_agree &= ok
+        all_agree &= within_tolerance
     return all_agree
 
 
