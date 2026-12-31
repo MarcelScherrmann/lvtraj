@@ -57,6 +57,7 @@ ERRORS = {
     "no Coriolis, NLP only": ("models.py", "fict = -2 * ca.cross(w, v)", "fict = 0 * ca.cross(w, v)"),
     "Earth rotation halved": ("models.py", "OMEGA = 7.292115e-5", "OMEGA = 3.6460575e-5"),
     "US76 lapse rate": ("models.py", "-6.5, 0, 1, 2.8", "-6.5, 0, 1, 3.4"),
+    "wrong density at 110 km": ("models.py", "(110, 9.708e-8)", "(110, 1.05e-7)"),
     "axial force 2 % high, NLP only": ("models.py", "CA = drag_factor *", "CA = 1.02 * drag_factor *"),
     "drag factor ignored": ("problem.py", "s1.aero_descent, b.drag_factor", "s1.aero_descent, 1.0"),
     "sensed acceleration without drag": ("models.py", "thrust / m + ca.dot(Fa, b) / m, h]", "thrust / m, h]"),

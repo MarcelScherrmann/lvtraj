@@ -9,8 +9,8 @@ paths:
 - Change `models.rhs` and `verify.make_rhs` separately, written independently (different form where possible, as
   the ECEF component gravity in `verify`). Neither may import or call the other's dynamics.
 - Before writing code: show the equation, units and sign convention for both versions (AGENTS rule 7).
-- After the change: `uv run pytest -k two_physics`, then the full `validate-change` skill. Its 2 % tolerance only
-  catches gross errors, so also check that open-loop errors in `summary.json` did not grow
+- After the change: `uv run pytest -k two_physics`, then the full `validate-change` skill. It compares forces
+  within 0.5 %, so also check that open-loop errors in `summary.json` did not grow
   (`scripts/diff_results.py`).
 - Shared code is not cross-checked: constants, `Frame`, `us76`, `altitude`, aero tables. A change there needs an
   external reference value in a test (as `test_atmosphere_reference_values`), not agreement between the copies.

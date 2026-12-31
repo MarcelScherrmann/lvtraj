@@ -127,11 +127,16 @@ def summary(res, H):
         phases.append(dict(phase=n, start_s=float(H[n]["t_s"][0]), duration_s=float(d.T),
                            propellant_kg=float(d.m[0] - d.m[-1]), end_altitude_km=float(H[n]["alt_m"][-1] / 1e3),
                            end_speed_m_s=float(H[n]["speed_m_s"][-1])))
+    J = H["s2_burn2"]                                           # starts at fairing jettison
+    free_molecular = np.array([0.5 * M.us76(h)[0] for h in J["alt_m"]]) * J["speed_m_s"] ** 3
     s = dict(case=c.name, mode=mis.mode, payload_kg=res.payload_kg, liftoff_mass_kg=float(ph["rise"].m[0]),
              meco=dict(time_s=float(H["ascent"]["t_s"][-1]), speed_m_s=float(H["ascent"]["speed_m_s"][-1]),
                        flight_path_deg=float(H["ascent"]["fpa_deg"][-1]),
                        altitude_km=float(H["ascent"]["alt_m"][-1] / 1e3)),
              phases=phases,
+             fairing=dict(time_s=float(J["t_s"][0]), altitude_km=float(J["alt_m"][0] / 1e3),
+                          flux_at_jettison_W_m2=float(free_molecular[0]),
+                          peak_flux_after_W_m2=float(free_molecular.max()), limit_W_m2=c.ascent.fairing_heat_flux_W_m2),
              limits=limits, unconstrained_peaks=free,
              open_loop_check=open_loop(res), solver=res.stats)
     if mis.back:
@@ -207,6 +212,8 @@ def write(res, out):
 def text(s):
     L = [f"\n{s['case']} [{s['mode']}]", f"  payload {s['payload_kg']:.0f} kg, lift-off mass {s['liftoff_mass_kg'] / 1e3:.1f} t",
          "  MECO {time_s:.1f} s, {speed_m_s:.0f} m/s, {flight_path_deg:.1f} deg, {altitude_km:.1f} km".format(**s["meco"])]
+    L.append("  fairing {time_s:.1f} s, {altitude_km:.1f} km, flux {flux_at_jettison_W_m2:.0f} of "
+             "{limit_W_m2:.0f} W/m2 at jettison, {peak_flux_after_W_m2:.0f} peak after".format(**s["fairing"]))
     if "return_propellant_kg" in s:
         L.append(f"  return propellant {s['return_propellant_kg'] / 1e3:.1f} t, landing "
                  f"{s['landing_site']['distance_from_launch_km']:.1f} km downrange")
